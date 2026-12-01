@@ -22,10 +22,22 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(BASE, "app"))
 
 
-def run(cmd, cwd=BASE, check=True):
+def run(cmd, cwd=BASE, check=True, timeout=3600, env=None):
     print(f"$ {cmd}")
-    r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+    e = dict(os.environ)
+    if env:
+        e.update(env)
+    # 非交互环境：禁止 git 弹凭据窗口、禁止等待终端输入
+    e.setdefault("GIT_TERMINAL_PROMPT", "0")
+    e.setdefault("GCM_INTERACTIVE", "never")
+    try:
+        r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout, env=e)
+    except subprocess.TimeoutExpired:
+        print(f"    ! 命令超时（{timeout}s）已终止")
+        if check:
+            raise SystemExit(f"命令超时：{cmd}")
+        return 124, ""
     out = (r.stdout or "") + (r.stderr or "")
     if out.strip():
         print(out.strip()[-2000:])
@@ -94,12 +106,19 @@ def main():
 
     # ---- 5. 推送 ----
     print(">>> 5/5 推送到 GitHub")
-    rc, out = run(f"git push {args.remote} HEAD:{args.branch}", check=False)
+    rc, _ = run(f"git remote get-url {args.remote}", check=False)
     if rc != 0:
-        print("\n推送失败。常见原因：")
+        print(f"    未配置远端 {args.remote}，跳过推送")
+        print("    （数据已本地提交，配置远端后执行 git push 即可）")
+        return
+    rc, out = run(f"git push {args.remote} HEAD:{args.branch}",
+                  check=False, timeout=300)
+    if rc != 0:
+        print("\n推送失败（不影响本地采集与提交）。常见原因：")
         print("  · 未配置凭据 → 用 Personal Access Token 设置 remote url")
         print("  · 仓库不存在 → 先在 GitHub 上创建空仓库（不要勾选 README）")
         print("  · 分支名不符 → 用 --branch 指定实际分支名")
+        print("  · 网络不可达 → 检查本机能否访问 github.com")
         raise SystemExit(1)
     print("\n完成。GitHub Actions 将自动重新部署 Pages（约 1-2 分钟）。")
 
