@@ -140,12 +140,23 @@ def main():
     rc, out = run([GIT, "push", args.remote, f"HEAD:{args.branch}"],
                   check=False, timeout=300)
     if rc != 0:
-        print("\n推送失败（不影响本地采集与提交）。常见原因：")
-        print("  · 未配置凭据 → 用 Personal Access Token 设置 remote url")
-        print("  · 仓库不存在 → 先在 GitHub 上创建空仓库（不要勾选 README）")
-        print("  · 分支名不符 → 用 --branch 指定实际分支名")
-        print("  · 网络不可达 → 检查本机能否访问 github.com")
-        raise SystemExit(1)
+        # 降级：主站被代理阻断时改走 api.github.com 的 git data interface
+        print("\n常规推送失败，尝试 API 通道推送…")
+        api_rc, _ = run([sys.executable,
+                          os.path.join(BASE, "app", "push_via_api.py"),
+                          "--branch", args.branch],
+                         check=False, timeout=1800)
+        if api_rc != 0:
+            print("\n推送失败（不影响本地采集与提交）。常见原因：")
+            print("  · 未配置凭据 → 用 Personal Access Token 设置 remote url")
+            print("  · 仓库不存在 → 先在 GitHub 上创建空仓库（不要勾选 README）")
+            print("  · 分支名不符 → 用 --branch 指定实际分支名")
+            print("  · 网络不可达 → 检查本机能否访问 github.com")
+            print("  · 代理阻断主站 → 手动执行 python app/push_via_api.py")
+            raise SystemExit(1)
+        # API 通道会重建提交，SHA 与本地不同；把本地归一到远端
+        run([GIT, "fetch", args.remote, args.branch], check=False, timeout=300)
+        run([GIT, "reset", "--soft", f"{args.remote}/{args.branch}"], check=False)
     print("\n完成。GitHub Actions 将自动重新部署 Pages（约 1-2 分钟）。")
 
 

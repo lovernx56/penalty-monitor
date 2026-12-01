@@ -43,3 +43,4 @@ deploy.json
 pages_*.png
 app/diag_order.py
 app/verify_loadall.py
+app/diag_dup.py

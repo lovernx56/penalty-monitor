@@ -574,7 +574,7 @@ $('#btnReset').onclick=()=>{
   ['f_cat','f_et','f_lv','f_src','f_law','f_th'].forEach(i=>$('#'+i).value='');
   $('#f_scope').value='target'; $('#f_mode').value='and'; $('#f_sort').value='date_desc';
   STATE.page=1;
-  fillYearFilters();
+  fillYearFilters(true);   // 重置要强制恢复为 2017 至今全量区间
   doSearch();
 };
 $('#btnCopyResult').onclick=()=>{
