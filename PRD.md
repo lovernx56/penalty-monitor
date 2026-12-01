@@ -357,6 +357,12 @@
 | **C6.5** | 本机 `schtasks.exe` 被安全策略拦截，装计划任务改用 PowerShell `Register-ScheduledTask` |
 | **C6.6** | Windows 子进程输出是 GBK，`subprocess` 捕获要用 `decode("gbk", errors="replace")` |
 | **C6.7** | `sqlite3.Row` **没有 `.get()` 方法**，用索引或 `dict(row)` |
+| **C6.8** | **环境变量大小写重复会杀死进程创建**。本机同时存在 `HTTPS_PROXY` 与 `https_proxy`，Windows `CreateProcess` 对忽略大小写的重复键直接失败 → 计划任务报 `0xC000013A`。必须经 `run_task.bat`（cmd 重建环境块）启动，**不要让计划任务直接指向 python.exe** |
+| **C6.9** | 计划任务环境 PATH 不含 git。`shell=False` 调 git 会 FileNotFoundError → 用 `app/gitutil.py` 取绝对路径 |
+| **C6.10** | `subprocess` 用 `shell=False` + 参数列表，避免 Windows 下多余的 cmd 嵌套层与引号问题 |
+| **C6.11** | 包装器解析目标脚本路径必须用绝对路径，并加防递归保护（否则会自调用形成进程链） |
+| **C6.12** | 定时任务用**增量**（约 215 秒），不要用 `--full`（24 分钟）。地方局增量翻页上限 3 页即可 |
+| **C6.13** | 日志用 `utf-8-sig` 写入，否则 Windows 环境读中文乱码 |
 
 ---
 
