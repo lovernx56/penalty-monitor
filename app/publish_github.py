@@ -23,21 +23,34 @@ sys.path.insert(0, os.path.join(BASE, "app"))
 
 
 def run(cmd, cwd=BASE, check=True, timeout=3600, env=None):
-    print(f"$ {cmd}")
+    """执行命令。
+
+    shell=False + 参数列表：避免 Windows 下多余的 cmd.exe 嵌套层，
+    也避免路径含空格时的引号问题。
+    """
     e = dict(os.environ)
     if env:
         e.update(env)
     # 非交互环境：禁止 git 弹凭据窗口、禁止等待终端输入
     e.setdefault("GIT_TERMINAL_PROMPT", "0")
     e.setdefault("GCM_INTERACTIVE", "never")
+
+    if isinstance(cmd, str):
+        cmd = cmd if os.name == "nt" else cmd
+    print(f"$ {' '.join(cmd) if isinstance(cmd, (list, tuple)) else cmd}")
     try:
-        r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True,
+        r = subprocess.run(cmd, shell=False, cwd=cwd, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=timeout, env=e)
     except subprocess.TimeoutExpired:
         print(f"    ! 命令超时（{timeout}s）已终止")
         if check:
             raise SystemExit(f"命令超时：{cmd}")
         return 124, ""
+    except FileNotFoundError as ex:
+        print(f"    ! 找不到可执行文件：{ex}")
+        if check:
+            raise SystemExit(f"命令失败：{cmd}")
+        return 127, ""
     out = (r.stdout or "") + (r.stderr or "")
     if out.strip():
         print(out.strip()[-2000:])
@@ -64,14 +77,16 @@ def main():
         print(">>> 1/5 采集数据")
         # 定时任务用增量模式（每栏目最近 15 页，约 30 秒）；
         # 全量采集耗时 24 分钟，适合首次建库，不适合每日定时。
-        mode = "--full" if args.full else ""
-        rc, _ = run(f'"{sys.executable}" app/collect.py {mode}'.strip(), check=False)
+        cmd = [sys.executable, os.path.join(BASE, "app", "collect.py")]
+        if args.full:
+            cmd.append("--full")
+        rc, _ = run(cmd, check=False)
         if rc != 0:
             print("    采集未完全成功，仍继续导出（保留上一版数据）")
 
     # ---- 2. 导出分片 ----
     print(">>> 2/5 导出 Web 数据")
-    run(f'"{sys.executable}" app/export_web_data.py')
+    run([sys.executable, os.path.join(BASE, "app", "export_web_data.py")])
 
     # ---- 3. 静态校验 ----
     print(">>> 3/5 校验导出结果")
@@ -89,12 +104,13 @@ def main():
     print(">>> 4/5 提交变更")
     # core.autocrlf=false：避免 Windows 换行符转换警告刷屏
     # （.gitattributes 已保证仓库内为 LF）
-    run('git -c core.autocrlf=false -c core.safecrlf=false '
-        'add -A web/data web/*.html web/*.js .github app || true')
+    run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
+         "add", "-A", "web/data", "web", ".github", "app"], check=False)
     # 确保数据库与日志没被加进来（路径写法需与 git 通用）
-    run('git reset -q -- data/penalty.db logs penalty-monitor-offline.html || true')
+    run(["git", "reset", "-q", "--", "data/penalty.db", "logs",
+         "penalty-monitor-offline.html"], check=False)
 
-    rc, out = run("git status --porcelain", check=False)
+    rc, out = run(["git", "status", "--porcelain"], check=False)
     changed = [l for l in out.strip().split("\n") if l.strip()]
     if not changed:
         print("    无数据变化，跳过提交")
@@ -109,16 +125,16 @@ def main():
         return
 
     msg = f"数据更新 {datetime.now():%Y-%m-%d %H:%M}"
-    run(f'git commit -m "{msg}"', check=False)
+    run(["git", "commit", "-m", msg], check=False)
 
     # ---- 5. 推送 ----
     print(">>> 5/5 推送到 GitHub")
-    rc, _ = run(f"git remote get-url {args.remote}", check=False)
+    rc, _ = run(["git", "remote", "get-url", args.remote], check=False)
     if rc != 0:
         print(f"    未配置远端 {args.remote}，跳过推送")
         print("    （数据已本地提交，配置远端后执行 git push 即可）")
         return
-    rc, out = run(f"git push {args.remote} HEAD:{args.branch}",
+    rc, out = run(["git", "push", args.remote, f"HEAD:{args.branch}"],
                   check=False, timeout=300)
     if rc != 0:
         print("\n推送失败（不影响本地采集与提交）。常见原因：")

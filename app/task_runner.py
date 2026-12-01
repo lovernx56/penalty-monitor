@@ -52,8 +52,27 @@ def dedupe_env():
 
 def main():
     os.makedirs(LOG_DIR, exist_ok=True)
-    target = sys.argv[1] if len(sys.argv) > 1 else os.path.join(BASE, "app", "collect.py")
+    if len(sys.argv) < 2:
+        print("用法: task_runner.py <目标脚本> [参数...]")
+        return 1
+
+    target = sys.argv[1]
     args = sys.argv[2:]
+
+    # 防递归：不允许以自己为目标
+    if os.path.basename(target).lower() == "task_runner.py":
+        print("拒绝以 task_runner.py 自身为目标（防递归）")
+        return 2
+
+    # 目标脚本转绝对路径（工作目录可能与调用方不同）
+    if not os.path.isabs(target):
+        cand = os.path.join(BASE, target)
+        if not os.path.exists(cand):
+            cand = os.path.abspath(target)
+        target = cand
+    if not os.path.exists(target):
+        print(f"目标脚本不存在: {target}")
+        return 3
 
     env = dedupe_env()
     # git 非交互：禁止弹凭据窗口、禁止等终端输入
@@ -64,7 +83,8 @@ def main():
 
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     cmd = [sys.executable, target] + args
-    with open(LOG_FILE, "a", encoding="utf-8") as log:
+    # 用 utf-8-sig（BOM）写日志，Windows 记事本能正确识别中文
+    with open(LOG_FILE, "a", encoding="utf-8-sig") as log:
         log.write(f"\n{'='*60}\n[{stamp}] 执行：{' '.join(cmd)}\n")
         log.flush()
         try:
@@ -76,8 +96,8 @@ def main():
             rc = 1
         log.write(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] 退出码 {rc}\n")
         log.flush()
-    sys.exit(rc)
+    return rc
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
