@@ -75,6 +75,15 @@ def main():
         return 3
 
     env = dedupe_env()
+    # 补齐 git 所在目录到 PATH（计划任务环境可能不含 git）
+    try:
+        from gitutil import path_dirs
+        extra = path_dirs()
+        if extra:
+            cur = env.get("PATH", "")
+            env["PATH"] = ";".join(extra) + (";" + cur if cur else "")
+    except Exception:
+        pass
     # git 非交互：禁止弹凭据窗口、禁止等终端输入
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GCM_INTERACTIVE"] = "never"

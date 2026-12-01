@@ -18,7 +18,10 @@ import subprocess
 import sys
 from datetime import datetime
 
+from gitutil import find_git
+
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GIT = find_git()
 sys.path.insert(0, os.path.join(BASE, "app"))
 
 
@@ -104,13 +107,13 @@ def main():
     print(">>> 4/5 提交变更")
     # core.autocrlf=false：避免 Windows 换行符转换警告刷屏
     # （.gitattributes 已保证仓库内为 LF）
-    run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
+    run([GIT, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
          "add", "-A", "web/data", "web", ".github", "app"], check=False)
     # 确保数据库与日志没被加进来（路径写法需与 git 通用）
-    run(["git", "reset", "-q", "--", "data/penalty.db", "logs",
+    run([GIT, "reset", "-q", "--", "data/penalty.db", "logs",
          "penalty-monitor-offline.html"], check=False)
 
-    rc, out = run(["git", "status", "--porcelain"], check=False)
+    rc, out = run([GIT, "status", "--porcelain"], check=False)
     changed = [l for l in out.strip().split("\n") if l.strip()]
     if not changed:
         print("    无数据变化，跳过提交")
@@ -125,16 +128,16 @@ def main():
         return
 
     msg = f"数据更新 {datetime.now():%Y-%m-%d %H:%M}"
-    run(["git", "commit", "-m", msg], check=False)
+    run([GIT, "commit", "-m", msg], check=False)
 
     # ---- 5. 推送 ----
     print(">>> 5/5 推送到 GitHub")
-    rc, _ = run(["git", "remote", "get-url", args.remote], check=False)
+    rc, _ = run([GIT, "remote", "get-url", args.remote], check=False)
     if rc != 0:
         print(f"    未配置远端 {args.remote}，跳过推送")
         print("    （数据已本地提交，配置远端后执行 git push 即可）")
         return
-    rc, out = run(["git", "push", args.remote, f"HEAD:{args.branch}"],
+    rc, out = run([GIT, "push", args.remote, f"HEAD:{args.branch}"],
                   check=False, timeout=300)
     if rc != 0:
         print("\n推送失败（不影响本地采集与提交）。常见原因：")
