@@ -59,8 +59,11 @@ jobs:
         continue-on-error: true
         run: |
           set +e
-          # 全量采集；失败不阻断后续（保留上一版数据）
-          timeout 3600 python3 app/collect.py --full 2>&1 | tee collect.log
+          # 增量采集（与本地主路径一致）：
+          # GitHub runner 在美国机房，访问 csrc.gov.cn 单次请求 1-3 秒，
+          # 全量采集实测超过 30 分钟；增量约 10-20 分钟，更适合每日兜底。
+          # 首次建库用全量：python3 app/collect.py --full
+          timeout 2400 python3 app/collect.py 2>&1 | tee collect.log
           rc=${PIPESTATUS[0]}
           echo "collect exit code: $rc"
           # 无论成功与否都尝试导出，确保 Pages 有内容

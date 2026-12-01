@@ -353,7 +353,7 @@
 | **C6.1** | 数据库 197MB **绝不能进 git**。数据按年分片（`cases-<year>.jsonl`），每日只改当年+去年 |
 | **C6.2** | 仓库内 LF、工作区 CRLF——用 `.gitattributes` 的 `* text=auto eol=lf` |
 | **C6.3** | Pages artifact 的 path 指向 `web/`（含 `web/data/`） |
-| **C6.4** | GitHub Actions runner 在美国机房，访问 csrc.gov.cn 单次 1-3 秒，全量采集约 25 分钟，**可能失败**。本地计划任务是主路径，Actions 是兜底 |
+| **C6.4** | GitHub Actions runner 在美国机房，访问 csrc.gov.cn 单次 1-3 秒，**可能失败**。本地计划任务是主路径，Actions 是兜底。Actions 工作流用**增量**采集（实测全量 30 分钟未结束，增量 10-20 分钟），首次建库全量在本地跑 |
 | **C6.5** | 本机 `schtasks.exe` 被安全策略拦截，装计划任务改用 PowerShell `Register-ScheduledTask` |
 | **C6.6** | Windows 子进程输出是 GBK，`subprocess` 捕获要用 `decode("gbk", errors="replace")` |
 | **C6.7** | `sqlite3.Row` **没有 `.get()` 方法**，用索引或 `dict(row)` |

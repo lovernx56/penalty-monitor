@@ -165,8 +165,13 @@ Register-ScheduledTask -TaskName 'PenaltyMonitorDaily' -Action $act -Trigger $tr
 （UTC 01:00 = 北京 09:00），本地机器不开机时由它兜底。
 
 **注意**：GitHub 托管的 runner 在美国机房，访问 csrc.gov.cn
-延迟较高（实测单次请求 1-3 秒），全量采集约 25 分钟；
+延迟较高（实测单次请求 1-3 秒）。
+工作流已改为**增量采集**（与本地主路径一致），实测约 10-20 分钟；
 若遇网络波动可能失败，失败时会保留上一版数据，次日自动重试。
+
+> 实测记录：2026-12-01 首次跑 Actions 时用的是全量采集（`--full`），
+> 采集步骤跑了 30 分钟仍未结束；改增量后更适合每日兜底。
+> 首次建库（全量）请在本地跑：`python app/collect.py --full`。
 
 ### 手动触发
 
