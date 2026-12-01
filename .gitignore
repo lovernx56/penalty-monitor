@@ -1,0 +1,40 @@
+# ---------- 数据库与本地文件 ----------
+data/penalty.db
+data/penalty.db-wal
+data/penalty.db-shm
+data/local_channels.json
+logs/
+*.log
+
+# ---------- 离线快照（由 app/snapshot.py 生成，体积大不入库）----------
+penalty-monitor-offline.html
+penalty-monitor.tar.gz
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---------- 本地计划任务产物 ----------
+penalty-monitor-task.xml
+
+# ---------- 已废弃的前端依赖 ----------
+web/vendor/
+
+# ---------- 打包产物 ----------
+dist/
+build/
+*.egg-info/
+
+# ---------- 编辑器 ----------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---------- 凭据（重要：不要提交）----------
+deploy.json
+*.token
+.env
+.github/secrets.local

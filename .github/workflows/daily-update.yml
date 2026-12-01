@@ -1,0 +1,138 @@
+name: 每日采集更新
+
+# 每日北京时间 08:00 采集并更新数据（UTC 00:00）
+# GitHub Actions cron 用 UTC：00:00 UTC = 08:00 北京时间
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  # 手动触发（Workflow dispatch）
+  workflow_dispatch:
+    # push 到 main 时也跑一次（便于验证流程）
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/daily-update.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: 采集 · 导出 · 提交
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 安装 Python 依赖
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install requests beautifulsoup4 lxml
+
+      - name: 配置 Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: 探测网络可达性
+        continue-on-error: true
+        run: |
+          echo "=== 检查监管网站可达性 ==="
+          for url in \
+            "http://www.csrc.gov.cn/searchList/17d5ff2fe43e488dba825807ae40d63f?_isAgg=true&_isJson=true&_pageSize=20&_template=index&_rangeTimeGte=&_channelName=&page=1" \
+            "https://www.cfachina.org/qx-search/api/wcmSearch/searchDocsByProgram?pageNo=1&pageSize=5&keyword=&programName=%E7%BA%AA%E5%BE%8B%E5%A4%84%E5%A4%84" ; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$url" || echo "FAIL")
+            echo "$code  $url"
+          done
+
+      - name: 采集数据
+        id: collect
+        continue-on-error: true
+        run: |
+          set +e
+          # 全量采集；失败不阻断后续（保留上一版数据）
+          timeout 3600 python3 app/collect.py --full 2>&1 | tee collect.log
+          rc=${PIPESTATUS[0]}
+          echo "collect exit code: $rc"
+          # 无论成功与否都尝试导出，确保 Pages 有内容
+          python3 app/export_web_data.py 2>&1 | tee export.log
+          echo "### 采集日志尾部" >> "$GITHUB_STEP_SUMMARY"
+          tail -30 collect.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo "### 导出日志" >> "$GITHUB_STEP_SUMMARY"
+          cat export.log >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: 补采缺失正文
+        continue-on-error: true
+        run: |
+          timeout 1800 python3 app/backfill.py 2>&1 | tail -20
+          python3 app/export_web_data.py 2>&1 | tail -15
+
+      - name: 校验数据
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          p = 'web/data/manifest.json'
+          if not os.path.exists(p):
+              print('✗ manifest.json 缺失'); sys.exit(1)
+          m = json.load(open(p, encoding='utf-8'))
+          print(f"✓ 案例总数 {m['total']}，分片 {len(m['years'])} 个，"
+                f"数据 {m['data_bytes']/1024/1024:.1f} MB")
+          print(f"✓ 更新时间 {m['generated_at']}")
+          if m['total'] < 100:
+              print('✗ 数据量异常偏少'); sys.exit(1)
+          for y, v in m['years'].items():
+              fp = os.path.join('web', v['file'])
+              if not os.path.exists(fp):
+                  print(f'✗ 缺失分片 {fp}'); sys.exit(1)
+          print('✓ 分片校验通过')
+          PY
+
+      - name: 提交数据更新
+        id: commit
+        run: |
+          git add -A web/data/ || true
+          git add -A .github/ app/ web/*.html web/*.js || true
+          if git diff --cached --quiet; then
+            echo "无数据变化，跳过提交"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            msg="数据更新 $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git commit -m "$msg" || echo "提交失败（可能是无变化）"
+            git push origin HEAD:${{ github.ref_name }} || echo "推送失败"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 写入运行摘要
+        if: always()
+        run: |
+          {
+            echo "## 每日采集运行摘要"
+            echo ""
+            echo "- 分支：\`${{ github.ref_name }}\`"
+            echo "- 触发：${{ github.event_name }}"
+            echo "- 时间：$(date -u '+%Y-%m-%d %H:%M UTC')（北京时间 +8 小时）"
+            echo ""
+            if [ -f web/data/manifest.json ]; then
+              python3 - <<'PY'
+          import json
+          m = json.load(open('web/data/manifest.json', encoding='utf-8'))
+          print(f"- 案例总数：**{m['total']}**")
+          print(f"- 数据体积：{m['data_bytes']/1024/1024:.1f} MB")
+          print(f"- 最近发布日期：{m['overview']['last_update']}")
+          print("")
+          print("| 年度 | 案例数 |")
+          print("| --- | ---: |")
+          for y, v in sorted(m['years'].items(), reverse=True):
+              print(f"| {y} | {v['count']} |")
+          PY
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

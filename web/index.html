@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>期货/证券处罚监测平台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4ed8'/%3E%3Cpath d='M8 20h4v5H8zm6-6h4v11h-4zm6-6h4v17h-4z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f5f7fa; --panel:#fff; --border:#e3e8ef; --text:#1f2937; --muted:#6b7280;
+  --primary:#1d4ed8; --primary-l:#eff4ff; --red:#c0392b; --red-l:#fdf0ee;
+  --green:#0f7b46; --green-l:#eaf7f0; --amber:#b45309; --amber-l:#fef6e7;
+  --shadow:0 1px 3px rgba(16,24,40,.06),0 1px 2px rgba(16,24,40,.04);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+  background:var(--bg);color:var(--text);font-size:14px;line-height:1.6}
+.wrap{max-width:1400px;margin:0 auto;padding:0 20px 60px}
+
+header{background:linear-gradient(100deg,#1e3a8a,#1d4ed8 60%,#2563eb);color:#fff;
+  padding:0 20px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+.hd{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:24px;
+  height:60px;flex-wrap:wrap}
+.logo{font-size:18px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.logo small{display:block;font-size:11px;font-weight:400;opacity:.82;letter-spacing:0}
+nav{display:flex;gap:2px;margin-left:auto}
+nav a{display:block;background:none;color:rgba(255,255,255,.78);padding:9px 20px;
+  border-radius:7px;cursor:pointer;font-size:14px;font-family:inherit;transition:.15s;
+  text-decoration:none;line-height:1.4;white-space:nowrap;user-select:none;
+  pointer-events:auto;position:relative;z-index:2}
+nav a:hover{background:rgba(255,255,255,.13);color:#fff}
+nav a.on{background:#fff;color:var(--primary);font-weight:600}
+/* 页签显示：JS 显式控制（主），:target 作为 JS 失效时的兜底 */
+section{display:none}
+body.tab-brief #brief{display:block}
+body.tab-query #query{display:block}
+html:not(:has(body.tab-brief)):not(:has(body.tab-query)) #brief:target,
+html:not(:has(body.tab-brief)):not(:has(body.tab-query)) #query:target{display:block}
+
+.card{background:var(--panel);border:1px solid var(--border);border-radius:11px;
+  padding:18px 20px;box-shadow:var(--shadow)}
+.sec{margin-bottom:18px}
+.sec>h3{font-size:15px;font-weight:600;margin-bottom:12px;padding-left:9px;
+  border-left:3px solid var(--primary)}
+.hint{font-size:12.5px;color:var(--muted);background:var(--primary-l);padding:10px 14px;
+  border-radius:7px;margin-bottom:14px;border-left:3px solid var(--primary)}
+.muted{color:var(--muted);font-size:12.5px}
+
+/* 简报 */
+.brief-hd{display:flex;align-items:flex-end;justify-content:space-between;
+  gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.brief-hd h2{font-size:20px;font-weight:700}
+.brief-hd .sub{font-size:13px;color:var(--muted);margin-top:3px}
+.brief-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:13px 15px;
+  box-shadow:var(--shadow);border-left:3px solid var(--primary)}
+.kpi.red{border-left-color:var(--red)} .kpi.green{border-left-color:var(--green)}
+.kpi.amber{border-left-color:var(--amber)}
+.kpi .lb{font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.kpi .vl{font-size:24px;font-weight:700;letter-spacing:-.5px;line-height:1.2}
+.kpi .ex{font-size:11px;color:var(--muted);margin-top:2px}
+
+.mini{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.mini span{font-size:12px;background:#f1f5f9;border-radius:12px;padding:2px 10px;color:#475569}
+.mini span b{color:var(--text);font-weight:600}
+
+.case{border:1px solid var(--border);border-radius:9px;padding:13px 15px;margin-bottom:9px;background:#fff}
+.case:hover{border-color:var(--primary)}
+.case .ti{font-weight:600;font-size:14px;margin-bottom:6px;line-height:1.5}
+.case .mt{font-size:12px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.case .sm{font-size:12.5px;color:#4b5563;line-height:1.7}
+.case a{color:var(--primary);text-decoration:none;font-size:12px}
+.case a:hover{text-decoration:underline}
+.tag{display:inline-block;padding:2px 8px;border-radius:11px;font-size:11px;font-weight:500;
+  background:var(--primary-l);color:var(--primary);margin:1px 3px 1px 0;white-space:nowrap}
+.tag.r{background:var(--red-l);color:var(--red)} .tag.g{background:var(--green-l);color:var(--green)}
+.tag.a{background:var(--amber-l);color:var(--amber)}
+
+.brief-body{white-space:pre-wrap;font-size:13.5px;line-height:1.85;max-width:1000px}
+.brief-body h1{font-size:18px;margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid var(--border)}
+.brief-body h2{font-size:15px;margin:18px 0 9px;color:var(--primary)}
+.brief-body h3{font-size:14px;margin:13px 0 6px}
+.brief-body table{margin:8px 0;font-size:12.5px;border:1px solid var(--border)}
+.brief-body th{background:#f8fafc}
+.brief-body td{border:1px solid var(--border)}
+.brief-body hr{border:none;border-top:1px solid var(--border);margin:14px 0}
+.brief-body li{margin-left:20px;margin-bottom:4px}
+.brief-body strong{color:var(--text)}
+
+/* 查询 */
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fld label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+.fld input,.fld select{width:100%;padding:7px 9px;border:1px solid var(--border);
+  border-radius:7px;font-size:13px;font-family:inherit;background:#fff;color:var(--text)}
+.fld input:focus,.fld select:focus{outline:none;border-color:var(--primary);
+  box-shadow:0 0 0 3px rgba(29,78,216,.1)}
+.fld.wide{grid-column:span 2}
+.btn{padding:8px 18px;border-radius:7px;border:1px solid var(--primary);background:var(--primary);
+  color:#fff;cursor:pointer;font-size:13px;font-family:inherit;font-weight:500}
+.btn:hover{background:#1a43bb}
+.btn.gh{background:#fff;color:var(--primary)}
+.btn.gh:hover{background:var(--primary-l)}
+.btns{display:flex;gap:9px;margin-top:13px;flex-wrap:wrap;align-items:center}
+
+.res-hd{display:flex;align-items:baseline;gap:14px;margin:16px 0 10px;flex-wrap:wrap}
+.res-hd b{font-size:16px}
+.pager{display:flex;gap:6px;justify-content:center;margin-top:16px;align-items:center;flex-wrap:wrap}
+.pager button{padding:5px 11px;border:1px solid var(--border);background:#fff;border-radius:6px;
+  cursor:pointer;font-size:13px;font-family:inherit}
+.pager button:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager button.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.loading{text-align:center;padding:40px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f8fafc;text-align:left;padding:8px 10px;font-weight:600;color:#374151;
+  border-bottom:1px solid var(--border);white-space:nowrap;font-size:12px}
+td{padding:8px 10px;border-bottom:1px solid #f1f4f8;vertical-align:top}
+tbody tr:hover{background:#fafbfd}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tbl-wrap{max-height:420px;overflow:auto;border:1px solid var(--border);border-radius:9px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:980px){.two-col{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd">
+    <div class="logo">期货/证券处罚监测平台
+      <small>监管对期货公司、证券公司的处罚 · 2017 年至今</small>
+    </div>
+    <nav>
+      <a class="on" href="#brief" data-tab="brief">当日简报</a>
+      <a href="#query" data-tab="query">历史库查询</a>
+    </nav>
+  </div>
+</header>
+<div class="wrap">
+
+  <!-- ==================== 当日简报 ==================== -->
+  <section id="brief">
+    <div class="brief-hd">
+      <div>
+        <h2 id="briefTitle">当日简报</h2>
+        <div class="sub" id="briefSub">加载中…</div>
+      </div>
+      <div class="brief-actions">
+        <button class="btn gh" id="btnCopyBrief">复制简报</button>
+        <button class="btn gh" id="btnCopyToday">复制今日案例清单</button>
+        <button class="btn gh" id="btnDownBrief">下载 Markdown</button>
+        <button class="btn gh" id="btnRegen">重新生成</button>
+      </div>
+    </div>
+
+    <div class="kpis" id="briefKpis"></div>
+
+    <div class="hint">
+      统计口径：仅统计被处罚对象为<b>期货公司 / 证券公司</b>的处罚，
+      覆盖机构本部、营业部/分公司、董监高负责人、从业人员四个层级。
+      上市公司、基金公司等其他主体不纳入。
+    </div>
+
+    <div class="sec two-col">
+      <div class="card">
+        <h3 style="margin-bottom:11px">今日新增处罚案例</h3>
+        <div id="todayCases"><div class="loading">加载中…</div></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:11px">简报正文</h3>
+        <div class="brief-body" id="briefBody"><div class="loading">加载中…</div></div>
+      </div>
+    </div>
+
+    <div class="sec card">
+      <h3 style="margin-bottom:11px">历史简报</h3>
+      <div class="tbl-wrap"><table id="tblBriefs"></table></div>
+      <div class="muted" style="margin-top:9px">每日 08:00 自动生成并入库，可按日期回溯。</div>
+    </div>
+  </section>
+
+  <!-- ==================== 历史库查询 ==================== -->
+  <section id="query">
+    <div class="card">
+      <div class="filters">
+        <div class="fld wide"><label>关键词（全文，空格分词）</label>
+          <input id="f_q" placeholder="如：期货 居间人"></div>
+        <div class="fld"><label>统计范围</label><select id="f_scope">
+          <option value="target">仅期货公司 / 证券公司</option>
+          <option value="all">全部主体</option>
+        </select></div>
+        <div class="fld"><label>多词匹配</label><select id="f_mode">
+          <option value="and">全部命中</option>
+          <option value="or">任一命中</option>
+        </select></div>
+        <div class="fld"><label>起始年份</label><select id="f_yf"></select></div>
+        <div class="fld"><label>截止年份</label><select id="f_yt"></select></div>
+        <div class="fld"><label>发布日期从</label><input id="f_df" type="date"></div>
+        <div class="fld"><label>发布日期至</label><input id="f_dt" type="date"></div>
+        <div class="fld"><label>处罚类别</label><select id="f_cat"></select></div>
+        <div class="fld"><label>主体类型</label><select id="f_et"></select></div>
+        <div class="fld"><label>责任层级</label><select id="f_lv"></select></div>
+        <div class="fld"><label>涉事机构</label><input id="f_ent" placeholder="如：中财期货"></div>
+        <div class="fld"><label>责任人</label><input id="f_ppl" placeholder="如：叶永亮"></div>
+        <div class="fld"><label>数据来源</label><select id="f_src"></select></div>
+        <div class="fld"><label>法律法规</label><select id="f_law"></select></div>
+        <div class="fld"><label>违规主题</label><select id="f_th"></select></div>
+        <div class="fld"><label>金额下限（元）</label><input id="f_amin" type="number" placeholder="0"></div>
+        <div class="fld"><label>金额上限（元）</label><input id="f_amax" type="number" placeholder="不限"></div>
+        <div class="fld"><label>排序</label><select id="f_sort">
+          <option value="date_desc">日期 ↓（新→旧）</option>
+          <option value="date_asc">日期 ↑（旧→新）</option>
+          <option value="amount_desc">金额 ↓</option>
+          <option value="amount_asc">金额 ↑</option>
+        </select></div>
+      </div>
+      <div class="btns">
+        <button class="btn" id="btnSearch">查询</button>
+        <button class="btn gh" id="btnReset">重置</button>
+        <button class="btn gh" id="btnCopyResult">复制当前结果</button>
+      </div>
+    </div>
+
+    <div class="res-hd">
+      <b id="resTitle">检索结果</b>
+      <span class="muted" id="resAgg"></span>
+    </div>
+    <div id="results"></div>
+    <div class="pager" id="pager"></div>
+  </section>
+
+</div>
+
+<!-- ===== 分片数据层（构建时内联） ===== -->
+<script>
+/* ==================== 分片数据加载层 ====================
+   GitHub Pages 静态部署用：数据按年度分片存放（web/data/cases-<year>.jsonl），
+   manifest.json 提供索引。页面按需加载年份分片，避免一次性拉 20MB+。
+
+   行为：
+   - 启动加载 manifest + 当年 + 去年分片
+   - 搜索涉及未加载年份时，自动补载对应分片
+   - 服务端模式（本地 FastAPI）仍走 /api/* 接口，不走此层
+   ================================================================= */
+
+const SHARD = {
+  manifest: null,
+  loaded: new Set(),      // 已加载的年份
+  cases: [],              // 已加载的案例
+  byYear: new Map(),      // year -> [case]
+  mode: 'unknown',        // 'shard' | 'api'
+
+  async detect(){
+    // 探测是否为分片部署（存在 manifest.json）
+    try{
+      const r = await fetch('data/manifest.json', {cache:'no-store'});
+      if(r.ok){
+        this.manifest = await r.json();
+        this.mode = 'shard';
+        return true;
+      }
+    }catch(e){ /* 忽略 */ }
+    this.mode = 'api';
+    return false;
+  },
+
+  async loadYear(y){
+    if(this.loaded.has(String(y))) return;
+    const info = this.manifest.years[String(y)];
+    if(!info) return;
+    const r = await fetch(info.file, {cache:'no-store'});
+    if(!r.ok) throw new Error('分片加载失败: '+info.file);
+    const txt = await r.text();
+    const arr = [];
+    for(const line of txt.split('\n')){
+      const s = line.trim();
+      if(!s) continue;
+      try{ arr.push(JSON.parse(s)); }catch(e){ /* 跳过坏行 */ }
+    }
+    this.loaded.add(String(y));
+    this.byYear.set(String(y), arr);
+    this.cases = this.cases.concat(arr);
+  },
+
+  async loadYears(ys){
+    for(const y of ys){
+      if(y && !this.loaded.has(String(y))) await this.loadYear(y);
+    }
+  },
+
+  async ensureLoaded(years){
+    // 保证给定年份都已加载
+    const need = (years||[]).filter(y=>y && !this.loaded.has(String(y)));
+    if(need.length) await this.loadYears(need);
+  },
+
+  async loadInitial(){
+    const cur = new Date().getFullYear();
+    const ys = [cur, cur-1];
+    // 若当年无分片，退回最新有数据的年份
+    for(const y of ys){
+      if(!this.manifest.years[String(y)]){
+        const latest = this.manifest.facets.years[0];
+        if(latest) ys[ys.indexOf(y)] = latest;
+      }
+    }
+    await this.loadYears([...new Set(ys)]);
+  },
+
+  async loadAll(){
+    await this.loadYears(this.manifest.facets.years);
+  },
+
+  get loadedYears(){ return [...this.loaded].sort().reverse(); }
+};
+
+/* ==================== 适配层：统一对上层提供 search/facets 等 ==================== */
+async function apiSearch(params){
+  if(SHARD.mode === 'shard'){
+    // 分片模式下本地检索
+    const p = params;
+    const yf = p.get('year_from'), yt = p.get('year_to');
+    if(yf || yt){
+      const years = SHARD.manifest.facets.years;
+      const lo = yf ? +yf : Math.min(...years);
+      const hi = yt ? +yt : Math.max(...years);
+      await SHARD.ensureLoaded(years.filter(y=>y>=lo && y<=hi));
+    } else {
+      await SHARD.loadInitial();
+    }
+    let items = SHARD.cases;
+    const kw = (p.get('q')||'').trim();
+    if(kw){
+      const ts = kw.split(/\s+/);
+      const mode = p.get('match_mode')||'and';
+      items = items.filter(r=>{
+        const hay = [r.title,r.entity,r.people,r.doc_no,r.summary,
+                     (r.keyword||[]).join(' '),r.source_label,r.content].map(v=>String(v||''));
+        return mode==='or'
+          ? ts.some(t=>hay.some(h=>h.includes(t)))
+          : ts.every(t=>hay.some(h=>h.includes(t)));
+      });
+    }
+    const et=p.get('entity_type'); if(et) items=items.filter(r=>r.entity_type===et);
+    const lv=p.get('level'); if(lv) items=items.filter(r=>r.level===lv);
+    const ct=p.get('category'); if(ct) items=items.filter(r=>r.category===ct);
+    const sc=p.get('scope'); if(sc && sc!=='all') items=items.filter(r=>r.entity_type==='期货公司'||r.entity_type==='证券公司');
+    const src=p.get('source'); if(src) items=items.filter(r=>r.source_label===src);
+    const ent=p.get('entity'); if(ent) items=items.filter(r=>String(r.entity||'').includes(ent));
+    const ppl=p.get('people'); if(ppl) items=items.filter(r=>String(r.people||'').includes(ppl));
+    const law=p.get('law'); if(law) items=items.filter(r=>(r.laws||[]).includes(law));
+    const th=p.get('theme'); if(th) items=items.filter(r=>(r.keyword||[]).includes(th));
+    const df=p.get('date_from'); if(df) items=items.filter(r=>r.publish_date>=df);
+    const dt=p.get('date_to'); if(dt) items=items.filter(r=>r.publish_date<=dt);
+    const amin=p.get('amount_min'); if(amin) items=items.filter(r=>(r.amount||0)>=+amin);
+    const amax=p.get('amount_max'); if(amax) items=items.filter(r=>(r.amount||0)<=+amax);
+    // 排序
+    const sort=p.get('sort')||'date_desc';
+    const cmp = {
+      date_desc:(a,b)=>String(b.publish_date||'').localeCompare(String(a.publish_date||'')),
+      date_asc:(a,b)=>String(a.publish_date||'').localeCompare(String(b.publish_date||'')),
+      amount_desc:(a,b)=>(b.amount||0)-(a.amount||0),
+      amount_asc:(a,b)=>(a.amount||0)-(b.amount||0),
+    }[sort] || ((a,b)=>String(b.publish_date||'').localeCompare(String(a.publish_date||'')));
+    items = items.slice().sort(cmp);
+    // 分页
+    const page = +(p.get('page')||1), size = +(p.get('size')||20);
+    const start = (page-1)*size;
+    const amt = items.reduce((s,r)=>s+(r.amount||0),0)/10000;
+    return {
+      total: items.length, page, size,
+      pages: Math.ceil(items.length/size),
+      items: items.slice(start, start+size),
+      agg: {amount_wan: +amt.toFixed(2),
+            entities: new Set(items.map(i=>i.entity).filter(Boolean)).size}
+    };
+  }
+  const r = await fetch('/api/search?'+params);
+  if(!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function apiFacets(){
+  if(SHARD.mode==='shard') return SHARD.manifest.facets;
+  const r = await fetch('/api/facets');
+  return r.json();
+}
+
+async function apiBriefing(){
+  if(SHARD.mode==='shard'){
+    const m = SHARD.manifest;
+    const briefs = m.briefs||[];
+    const latest = briefs[0];
+    let training = '';
+    if(latest){
+      const r = await fetch(latest.file, {cache:'no-store'});
+      if(r.ok){ const j = await r.json(); training = j.training||''; }
+    }
+    // 今日新增：加载当年分片后本地筛
+    const cur = new Date().getFullYear();
+    await SHARD.ensureLoaded([cur]);
+    const today = new Date().toISOString().slice(0,10);
+    let cases = SHARD.byYear.get(String(cur))||[];
+    let used = today;
+    let dcases = cases.filter(r=>r.publish_date===today);
+    if(!dcases.length){
+      const dates=[...new Set(cases.map(r=>r.publish_date))].filter(Boolean).sort().reverse();
+      if(dates.length){ used=dates[0]; dcases=cases.filter(r=>r.publish_date===used); }
+    }
+    const m2 = {
+      day: used, new_cases: dcases.length,
+      new_entities: new Set(dcases.map(r=>r.entity).filter(Boolean)).size,
+      new_amount_wan: +(dcases.reduce((s,r)=>s+(r.amount||0),0)/10000).toFixed(2),
+      by_level: groupCount(dcases,'level'),
+      by_type: groupCount(dcases,'entity_type'),
+      by_category: groupCount(dcases,'category'),
+      by_source: groupCount(dcases,'source_label'),
+    };
+    const week = {};
+    for(const r of cases){
+      if(r.publish_date) week[r.publish_date]=(week[r.publish_date]||0)+1;
+    }
+    return {
+      today, used_day: used, metrics: m2, cases: dcases,
+      week: Object.entries(week).slice(0,7).map(([k,v])=>({publish_date:k,n:v})),
+      ytd: {n: m.overview.ytd, amount_wan: m.overview.ytd_amount},
+      training, briefs
+    };
+  }
+  const r = await fetch('/api/briefing');
+  return r.json();
+}
+
+function groupCount(arr, key){
+  const map = {};
+  for(const r of arr){
+    const k = r[key] || '未标注';
+    map[k] = (map[k]||0)+1;
+  }
+  return Object.entries(map).map(([k,v])=>({[key]:k, level:key==='level'?k:(key==='entity_type'?'entity_type':key), n:v}))
+    .sort((a,b)=>b.n-a.n);
+}
+
+</script>
+<!-- ===== /分片数据层 ===== -->
+<script>
+const asTags = v => Array.isArray(v) ? v : String(v||'').split('|').filter(Boolean);
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtAmt = v => v==null ? '—' : (v>=10000 ? (v/10000).toFixed(1)+'万元' : v+'元');
+let FACETS=null, STATE={page:1,size:20};
+let BRIEF=null, BRIEF_MD='';
+
+async function api(p){
+  const r = await fetch(p);
+  if(!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// ---------- 导航 ----------
+// 导航用 <a href="#xxx"> 锚点驱动，:target 纯 CSS 也能切页（JS 失效时的兜底）。
+// JS 负责：同步高亮态 + 懒加载数据。
+function switchTab(name, push){
+  // 显式切换 body class —— 这是页签显示的主控制逻辑
+  document.body.classList.remove('tab-brief','tab-query');
+  document.body.classList.add('tab-'+name);
+  $$('nav a').forEach(x=>x.classList.toggle('on', x.dataset.tab===name));
+  try{
+    if(name==='brief') loadBrief();
+    if(name==='query'){
+      if(FACETS){ fillFilters(); doSearch(); }
+      else initFacets().catch(e=>{
+        console.error('facets 加载失败', e);
+        $('#results').innerHTML='<div class="card muted">筛选条件加载失败，请刷新页面重试。</div>';
+      });
+    }
+  }catch(e){ console.error('页签初始化异常', e); }
+}
+$$('nav a').forEach(a=>{
+  a.onclick=(ev)=>{
+    ev.preventDefault();
+    const name=a.dataset.tab;
+    // 用 location.hash 赋值而非 history.pushState：
+    // pushState 不会可靠触发 :target 更新，页面会切换失败
+    if(location.hash==='#'+name){
+      switchTab(name);           // hash 未变时手动触发
+    }else{
+      location.hash=name;        // 会触发 hashchange → switchTab + :target 更新
+    }
+  };
+});
+let APP_READY = false;   // 模式探测完成前不响应 hashchange
+window.addEventListener('hashchange',()=>{
+  if(!APP_READY) return;
+  const name=(location.hash||'#brief').slice(1);
+  if(name==='brief'||name==='query') switchTab(name);
+});
+// 初始按 hash 决定页签；必须等 SHARD.detect() 完成后再切页，
+// 否则 loadBrief() 会在模式未知时误走 API 分支（静态部署会 404）
+let PENDING_TAB = null;
+(function(){
+  let name=(location.hash||'').slice(1);
+  if(name!=='brief' && name!=='query'){
+    location.hash='#brief';
+    name='brief';
+  }
+  PENDING_TAB = name;
+})();
+
+/* 简报历史列表：分片模式读 manifest，服务端模式走 API */
+async function loadBriefList(){
+  if(SHARD.mode==='shard'){
+    return (SHARD.manifest.briefs||[]).map(b=>({digest_date:b.digest_date,new_cases:b.new_cases}));
+  }
+  const r=await fetch('/api/training?limit=60');
+  return r.json();
+}
+async function loadBriefDetail(d){
+  if(SHARD.mode==='shard'){
+    const info=(SHARD.manifest.briefs||[]).find(x=>x.digest_date===d);
+    if(!info) return '';
+    const r=await fetch(info.file,{cache:'no-store'});
+    if(!r.ok) return '';
+    const j=await r.json(); return j.training||'';
+  }
+  const list=await fetch('/api/training?limit=60').then(r=>r.json());
+  const hit=list.find(x=>x.digest_date===d);
+  return hit?hit.training:'';
+}
+
+/* ==================== 当日简报 ==================== */
+async function loadBrief(){
+  const d = await apiBriefing();
+  BRIEF = d;
+  const m = d.metrics||{};
+  const isToday = d.used_day === d.today;
+  $('#briefTitle').textContent = isToday ? '当日简报' : '最近简报（当日无新增）';
+  $('#briefSub').textContent =
+    `数据日期 ${d.used_day}${isToday?'':'（今日无新增处罚，展示最近一期）'}　·　`
+    + `本年度累计 ${(d.ytd&&d.ytd.n)||0} 件，罚没 ${((d.ytd&&d.ytd.amount_wan)||0).toFixed(1)} 万元`;
+
+  $('#briefKpis').innerHTML = `
+    <div class="kpi"><div class="lb">当日新增处罚</div>
+      <div class="vl">${m.new_cases||0}</div><div class="ex">涉 ${m.new_entities||0} 家机构</div></div>
+    <div class="kpi red"><div class="lb">当日罚没金额</div>
+      <div class="vl" style="font-size:21px">${((m.new_amount_wan||0)).toFixed(1)}<span style="font-size:13px">万元</span></div></div>
+    <div class="kpi amber"><div class="lb">本年累计</div>
+      <div class="vl">${(d.ytd&&d.ytd.n)||0}</div><div class="ex">罚没 ${((d.ytd&&d.ytd.amount_wan)||0).toFixed(0)} 万元</div></div>
+    <div class="kpi green"><div class="lb">近 7 日新增</div>
+      <div class="vl">${(d.week||[]).reduce((a,b)=>a+b.n,0)}</div>
+      <div class="ex">${(d.week||[]).length} 天有新增</div></div>`;
+
+  // 今日案例
+  const box = $('#todayCases');
+  if(!(d.cases||[]).length){
+    box.innerHTML = '<div class="muted">当日无新增处罚案例。</div>';
+  } else {
+    box.innerHTML = (d.cases||[]).map(r=>{
+      const tc = r.entity_type==='期货公司'?'a':(r.entity_type==='证券公司'?'':'g');
+      return `<div class="case">
+        <div class="ti">${esc(r.title||'（无标题）')}</div>
+        <div class="mt">
+          <span>${esc(r.source_label||'')}</span>
+          <span>${esc(r.category||'')}</span>
+          ${r.entity?`<span class="tag ${tc}">${esc(r.entity_type)}·${esc(r.entity)}</span>`:''}
+          ${r.level?`<span class="tag g">${esc(r.level)}</span>`:''}
+          ${r.doc_no?`<span>文号 ${esc(r.doc_no)}</span>`:''}
+          ${r.amount?`<span style="color:#c0392b;font-weight:600">${fmtAmt(r.amount)}</span>`:''}
+          ${r.people?`<span>责任人 ${esc(r.people)}</span>`:''}
+        </div>
+        ${r.summary?`<div class="sm">${esc(r.summary.slice(0,230))}${r.summary.length>230?'…':''}</div>`:''}
+        ${r.url?`<div style="margin-top:5px"><a href="${esc(r.url)}" target="_blank">查看原文 ↗</a></div>`:''}
+      </div>`;}).join('');
+  }
+
+  BRIEF_MD = d.training||'';
+  $('#briefBody').innerHTML = BRIEF_MD ? renderMd(BRIEF_MD) : '<div class="muted">暂无简报正文</div>';
+
+  // 历史简报表
+  const briefs = d.briefs||[];
+  const t = $('#tblBriefs');
+  t.innerHTML = `<thead><tr><th>日期</th><th class="num">当日新增</th><th>生成时间</th><th></th></tr></thead>
+    <tbody>${briefs.map(b=>`<tr>
+      <td>${esc(b.digest_date)}</td>
+      <td class="num">${b.new_cases||0}</td>
+      <td>${esc((b.created_at||'').slice(0,16))}</td>
+      <td><a href="#" data-d="${esc(b.digest_date)}" style="color:var(--primary);text-decoration:none">查看</a></td>
+    </tr>`).join('')||'<tr><td colspan="4" class="muted">暂无</td></tr>'}</tbody>`;
+  t.querySelectorAll('a[data-d]').forEach(a=>a.onclick=async e=>{
+    e.preventDefault();
+    const list=await loadBriefList();
+    const hit=list.find(x=>x.digest_date===a.dataset.d);
+    $('#briefBody').innerHTML = hit ? renderMd(hit.training) : '<div class="muted">该日无内容</div>';
+    $('#briefBody').scrollIntoView({behavior:'smooth',block:'start'});
+  });
+}
+
+function renderMd(md){
+  const lines=(md||'').split('\n');
+  let html='',inTbl=false,inList=false;
+  const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`(.+?)`/g,'<code>$1</code>');
+  for(const L of lines){
+    if(/^\|/.test(L)){
+      const cells=L.split('|').slice(1,-1).map(c=>c.trim());
+      if(/^[\s:\-|]+$/.test(L)) continue;
+      if(!inTbl){html+='<table><thead><tr>'+cells.map(c=>`<th>${inline(c)}</th>`).join('')+'</tr></thead><tbody>';inTbl=true;}
+      else html+='<tr>'+cells.map(c=>`<td>${inline(c)}</td>`).join('')+'</tr>';
+      continue;
+    }
+    if(inTbl){html+='</tbody></table>';inTbl=false;}
+    if(/^#{1,6}\s/.test(L)){const lv=L.match(/^#+/)[0].length;html+=`<h${lv}>${inline(L.replace(/^#+\s*/,''))}</h${lv}>`;continue;}
+    if(/^---+$/.test(L.trim())){html+='<hr>';continue;}
+    if(/^\d+\.\s/.test(L)){if(!inList){html+='<ul>';inList=true;}html+=`<li>${inline(L.replace(/^\d+\.\s*/,''))}</li>`;continue;}
+    if(inList){html+='</ul>';inList=false;}
+    if(L.trim()) html+=`<p>${inline(L)}</p>`;
+  }
+  if(inTbl) html+='</tbody></table>';
+  if(inList) html+='</ul>';
+  return html;
+}
+
+function copyText(txt,msg){
+  const done=()=>alert(msg||'已复制');
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(()=>fb());
+  } else fb();
+  function fb(){const ta=document.createElement('textarea');ta.value=txt;
+    document.body.appendChild(ta);ta.select();document.execCommand('copy');
+    document.body.removeChild(ta);done();}
+}
+
+$('#btnCopyBrief').onclick=()=>{
+  if(!BRIEF_MD){alert('暂无内容');return;}
+  copyText(BRIEF_MD,'简报全文（Markdown）已复制，可直接粘贴到微信/邮件');
+};
+$('#btnCopyToday').onclick=()=>{
+  if(!BRIEF||!BRIEF.cases.length){alert('当日无新增案例');return;}
+  const m=BRIEF.metrics;
+  let txt=`【监管处罚当日简报】${BRIEF.used_day}\n`;
+  txt+=`当日新增 ${m.new_cases||0} 件，涉及 ${m.new_entities||0} 家机构，罚没 ${((m.new_amount_wan||0)).toFixed(1)} 万元\n\n`;
+  if((m.by_level||[]).length) txt+=`责任层级：${m.by_level.map(x=>`${x.level} ${x.n}件`).join('　')}\n`;
+  if((m.by_type||[]).length) txt+=`主体类型：${m.by_type.map(x=>`${x.entity_type} ${x.n}件`).join('　')}\n`;
+  txt+=`\n【案例清单】\n`;
+  BRIEF.cases.forEach((r,i)=>{
+    txt+=`${i+1}. [${r.source_label}] ${r.title}\n`;
+    txt+=`   ${r.entity||''}${r.level?'（'+r.level+'）':''}${r.people?'　责任人：'+r.people:''}`;
+    if(r.amount) txt+=`　罚没${fmtAmt(r.amount)}`;
+    txt+=`\n`;
+  });
+  copyText(txt,'今日案例清单已复制');
+};
+$('#btnDownBrief').onclick=()=>{
+  if(!BRIEF_MD){alert('暂无内容');return;}
+  const blob=new Blob([BRIEF_MD],{type:'text/markdown;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`监管处罚当日简报_${BRIEF.used_day}.md`;
+  a.click();URL.revokeObjectURL(a.href);
+};
+$('#btnRegen').onclick=async()=>{
+  if(SHARD.mode==='shard'){
+    alert('静态部署模式下无法手动重新生成。\n数据每日 08:00 由自动任务更新，刷新页面即可看到最新简报。');
+    return;
+  }
+  await fetch('/api/training/regenerate',{method:'POST'});
+  await loadBrief(); alert('简报已重新生成');
+};
+
+/* ==================== 历史库查询 ==================== */
+function fillFilters(){
+  if(!FACETS) return;
+  const fill=(id,arr,ph)=>{const s=$(id);if(!s)return;
+    s.innerHTML=`<option value="">${ph||'全部'}</option>`+(arr||[]).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');};
+  const cur=new Date().getFullYear();
+  const ys=(FACETS.years&&FACETS.years.length)?FACETS.years:[cur];
+  const yf=$('#f_yf'), yt=$('#f_yt');
+  if(yf && yf.options.length!==ys.length){
+    yf.innerHTML=ys.map(y=>`<option value="${y}">${y}</option>`).join('');
+    yt.innerHTML=ys.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('');
+  }
+  fill('#f_cat',FACETS.categories,'全部类别');
+  fill('#f_et',FACETS.entity_types,'全部类型');
+  fill('#f_lv',FACETS.levels,'全部层级');
+  fill('#f_src',FACETS.sources,'全部来源');
+  fill('#f_law',FACETS.laws,'全部法规');
+  fill('#f_th',FACETS.themes,'全部主题');
+}
+async function initFacets(){
+  if(!FACETS) FACETS = await apiFacets();
+  FACETS = FACETS||{};
+  fillFilters();
+  doSearch();
+}
+
+function qp(){
+  const p=new URLSearchParams();
+  const add=(k,v)=>{if(v!==''&&v!=null)p.set(k,v);};
+  add('q',$('#f_q').value.trim()); add('match_mode',$('#f_mode').value);
+  add('scope',$('#f_scope').value); add('level',$('#f_lv').value);
+  add('year_from',$('#f_yf').value); add('year_to',$('#f_yt').value);
+  add('date_from',$('#f_df').value); add('date_to',$('#f_dt').value);
+  add('category',$('#f_cat').value); add('entity_type',$('#f_et').value);
+  add('entity',$('#f_ent').value.trim()); add('people',$('#f_ppl').value.trim());
+  add('source',$('#f_src').value); add('law',$('#f_law').value);
+  add('theme',$('#f_th').value); add('amount_min',$('#f_amin').value);
+  add('amount_max',$('#f_amax').value); add('sort',$('#f_sort').value);
+  add('page',STATE.page); add('size',STATE.size);
+  return p;
+}
+
+let LAST_RESULT=null;
+async function doSearch(){
+  const d=await apiSearch(qp());
+  LAST_RESULT=d;
+  $('#resTitle').textContent=`检索结果 ${d.total} 条`;
+  const a=d.agg||{};
+  $('#resAgg').textContent=`合计罚没 ${(a.amount_wan||0).toFixed(1)} 万元 · 涉及机构 ${a.entities||0} 家`;
+  if(!d.items.length){
+    $('#results').innerHTML='<div class="card muted">未找到符合条件的记录，试试放宽筛选条件。</div>';
+    $('#pager').innerHTML='';return;
+  }
+  $('#results').innerHTML=d.items.map(r=>{
+    const tc=r.entity_type==='期货公司'?'a':(r.entity_type==='证券公司'?'':'g');
+    const tags=asTags(r.keyword).filter(t=>t&&!t.startsWith('《')
+      &&t!==r.entity_type&&t!==r.category&&t!==r.entity);
+    return `<div class="case">
+      <div class="ti">${esc(r.title||'（无标题）')}</div>
+      <div class="mt">
+        <span>${esc(r.source_label||'')}</span>
+        <span>${r.publish_date||''}</span>
+        <span>${esc(r.category||'')}</span>
+        ${r.entity?`<span class="tag ${tc}">${esc(r.entity_type)}·${esc(r.entity)}</span>`:''}
+        ${r.level?`<span class="tag g">${esc(r.level)}</span>`:''}
+        ${r.doc_no?`<span>文号 ${esc(r.doc_no)}</span>`:''}
+        ${r.amount?`<span style="color:#c0392b;font-weight:600">${fmtAmt(r.amount)}</span>`:''}
+        ${r.people?`<span>责任人 ${esc(r.people)}</span>`:''}
+      </div>
+      ${r.summary?`<div class="sm">${esc(r.summary.slice(0,280))}${r.summary.length>280?'…':''}</div>`:''}
+      ${tags.length?`<div style="margin-top:5px">${tags.slice(0,10).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
+      ${r.url?`<div style="margin-top:5px"><a href="${esc(r.url)}" target="_blank">查看原文 ↗</a></div>`:''}
+    </div>`;}).join('');
+  renderPager(d.pages);
+}
+
+function renderPager(pages){
+  if(pages<=1){$('#pager').innerHTML='';return;}
+  let h='';
+  const add=(p,lbl,dis,on)=>h+=`<button ${dis?'disabled':''} ${on?'class="on"':''} data-p="${p}">${lbl||p}</button>`;
+  add(STATE.page-1,'‹ 上一页',STATE.page<=1);
+  const st=Math.max(1,Math.min(STATE.page-2,pages-4));
+  const en=Math.min(pages,st+4);
+  for(let i=st;i<=en;i++) add(i,null,false,i===STATE.page);
+  add(STATE.page+1,'下一页 ›',STATE.page>=pages);
+  $('#pager').innerHTML=h;
+  $$('#pager button').forEach(b=>b.onclick=()=>{
+    STATE.page=+b.dataset.p;doSearch();window.scrollTo({top:0,behavior:'smooth'});});
+}
+
+$('#btnSearch').onclick=()=>{STATE.page=1;doSearch();};
+$('#btnReset').onclick=()=>{
+  ['f_q','f_ent','f_ppl','f_amin','f_amax','f_df','f_dt'].forEach(i=>$('#'+i).value='');
+  ['f_cat','f_et','f_lv','f_src','f_law','f_th'].forEach(i=>$('#'+i).value='');
+  $('#f_scope').value='target'; $('#f_mode').value='and'; $('#f_sort').value='date_desc';
+  STATE.page=1;
+  if(FACETS&&FACETS.years){const cur=new Date().getFullYear();
+    $('#f_yf').innerHTML=FACETS.years.map(y=>`<option value="${y}">${y}</option>`).join('');
+    $('#f_yt').innerHTML=FACETS.years.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('');}
+  doSearch();
+};
+$('#btnCopyResult').onclick=()=>{
+  if(!LAST_RESULT||!LAST_RESULT.items.length){alert('无结果');return;}
+  let txt=`【处罚案例检索结果】共 ${LAST_RESULT.total} 条\n\n`;
+  LAST_RESULT.items.forEach((r,i)=>{
+    txt+=`${i+1}. ${r.publish_date}　${r.source_label}　${r.category||''}\n`;
+    txt+=`   ${r.title}\n`;
+    txt+=`   ${r.entity||''}${r.level?'（'+r.level+'）':''}`;
+    if(r.people) txt+=`　责任人：${r.people}`;
+    if(r.amount) txt+=`　罚没${fmtAmt(r.amount)}`;
+    if(r.doc_no) txt+=`　文号：${r.doc_no}`;
+    if(r.url) txt+=`\n   ${r.url}`;
+    txt+=`\n\n`;
+  });
+  copyText(txt,'检索结果已复制');
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(location.hash||'#brief')==='#query'){STATE.page=1;doSearch();}
+});
+
+/* 启动：探测部署模式（分片 / 服务端），再加载 */
+(async function(){
+  await SHARD.detect();
+  if(SHARD.mode==='shard'){
+    await SHARD.loadInitial();
+    FACETS = SHARD.manifest.facets;
+  }
+  const tab = PENDING_TAB || (location.hash||'#brief').slice(1);
+  APP_READY = true;
+  switchTab(tab);
+})();
+</script>
+</body>
+</html>

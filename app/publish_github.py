@@ -1,0 +1,108 @@
+# -*- coding: utf-8 -*-
+"""采集并推送到 GitHub（触发 Pages 自动部署）。
+
+这是每日更新的**主路径**：
+    Windows 计划任务 08:00 → collect.py → export_web_data.py → git push
+    → GitHub 收到 push → Actions 自动部署 → Pages 更新
+
+GitHub Actions 的定时任务作为**备用路径**（万一本地机器不开机）。
+
+用法：
+    python app/publish_github.py            # 采集 + 导出 + 提交 + 推送
+    python app/publish_github.py --no-collect   # 只导出 + 提交 + 推送
+    python app/publish_github.py --dry-run       # 只看会提交什么，不实际推送
+"""
+import argparse
+import os
+import subprocess
+import sys
+from datetime import datetime
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(BASE, "app"))
+
+
+def run(cmd, cwd=BASE, check=True):
+    print(f"$ {cmd}")
+    r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    out = (r.stdout or "") + (r.stderr or "")
+    if out.strip():
+        print(out.strip()[-2000:])
+    if check and r.returncode != 0:
+        raise SystemExit(f"命令失败（{r.returncode}）：{cmd}")
+    return r.returncode, out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-collect", action="store_true", help="跳过采集，只导出并推送")
+    ap.add_argument("--dry-run", action="store_true", help="只做导出和 diff 检查，不推送")
+    ap.add_argument("--remote", default="origin")
+    ap.add_argument("--branch", default="main")
+    args = ap.parse_args()
+
+    print("=" * 66)
+    print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] GitHub 发布流程")
+    print("=" * 66)
+
+    # ---- 1. 采集 ----
+    if not args.no_collect:
+        print(">>> 1/5 采集数据")
+        rc, _ = run(f'"{sys.executable}" app/collect.py --full', check=False)
+        if rc != 0:
+            print("    采集未完全成功，仍继续导出（保留上一版数据）")
+
+    # ---- 2. 导出分片 ----
+    print(">>> 2/5 导出 Web 数据")
+    run(f'"{sys.executable}" app/export_web_data.py')
+
+    # ---- 3. 静态校验 ----
+    print(">>> 3/5 校验导出结果")
+    import json
+    mp = os.path.join(BASE, "web", "data", "manifest.json")
+    if not os.path.exists(mp):
+        raise SystemExit("manifest.json 未生成，终止")
+    m = json.load(open(mp, encoding="utf-8"))
+    print(f"    案例 {m['total']} 条，分片 {len(m['years'])} 个，"
+          f"{m['data_bytes']/1024/1024:.1f} MB")
+    if m["total"] < 100:
+        raise SystemExit("数据量异常，终止推送")
+
+    # ---- 4. 提交 ----
+    print(">>> 4/5 提交变更")
+    run("git add -A web/data web/*.html web/*.js .github app || true")
+    # 确保数据库与日志没被加进来
+    run("git reset -- 'data/penalty.db' 'logs' 'penalty-monitor-offline.html' 2>/dev/null || true")
+
+    rc, out = run("git status --porcelain", check=False)
+    changed = [l for l in out.strip().split("\n") if l.strip()]
+    if not changed:
+        print("    无数据变化，跳过提交")
+        return
+    for l in changed[:15]:
+        print("    ", l[:110])
+    if len(changed) > 15:
+        print(f"     ... 共 {len(changed)} 个文件")
+
+    if args.dry_run:
+        print("\n[dry-run] 未实际提交推送。")
+        return
+
+    msg = f"数据更新 {datetime.now():%Y-%m-%d %H:%M}"
+    run(f'git commit -m "{msg}"', check=False)
+
+    # ---- 5. 推送 ----
+    print(">>> 5/5 推送到 GitHub")
+    rc, out = run(f"git push {args.remote} HEAD:{args.branch}", check=False)
+    if rc != 0:
+        print("\n推送失败。常见原因：")
+        print("  · 未配置凭据 → 用 Personal Access Token 设置 remote url")
+        print("  · 仓库不存在 → 先在 GitHub 上创建空仓库（不要勾选 README）")
+        print("  · 分支名不符 → 用 --branch 指定实际分支名")
+        raise SystemExit(1)
+    print("\n完成。GitHub Actions 将自动重新部署 Pages（约 1-2 分钟）。")
+
+
+if __name__ == "__main__":
+    main()
