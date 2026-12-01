@@ -260,7 +260,7 @@ function switchTab(name, push){
   try{
     if(name==='brief') loadBrief();
     if(name==='query'){
-      if(FACETS){ fillFilters(); doSearch(); }
+      if(FACETS){ fillFilters(); fillYearFilters(false); doSearch(); }
       else initFacets().catch(e=>{
         console.error('facets 加载失败', e);
         $('#results').innerHTML='<div class="card muted">筛选条件加载失败，请刷新页面重试。</div>';
@@ -380,9 +380,10 @@ async function loadBrief(){
     </tr>`).join('')||'<tr><td colspan="4" class="muted">暂无</td></tr>'}</tbody>`;
   t.querySelectorAll('a[data-d]').forEach(a=>a.onclick=async e=>{
     e.preventDefault();
-    const list=await loadBriefList();
-    const hit=list.find(x=>x.digest_date===a.dataset.d);
-    $('#briefBody').innerHTML = hit ? renderMd(hit.training) : '<div class="muted">该日无内容</div>';
+    // 必须走 loadBriefDetail：它会按日期取回该日简报正文，
+    // loadBriefList 只返回日期与条数，静态模式下没有正文。
+    const md = await loadBriefDetail(a.dataset.d);
+    $('#briefBody').innerHTML = md ? renderMd(md) : '<div class="muted">该日无内容</div>';
     $('#briefBody').scrollIntoView({behavior:'smooth',block:'start'});
   });
 }
@@ -463,13 +464,6 @@ function fillFilters(){
   if(!FACETS) return;
   const fill=(id,arr,ph)=>{const s=$(id);if(!s)return;
     s.innerHTML=`<option value="">${ph||'全部'}</option>`+(arr||[]).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');};
-  const cur=new Date().getFullYear();
-  const ys=(FACETS.years&&FACETS.years.length)?FACETS.years:[cur];
-  const yf=$('#f_yf'), yt=$('#f_yt');
-  if(yf && yf.options.length!==ys.length){
-    yf.innerHTML=ys.map(y=>`<option value="${y}">${y}</option>`).join('');
-    yt.innerHTML=ys.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('');
-  }
   fill('#f_cat',FACETS.categories,'全部类别');
   fill('#f_et',FACETS.entity_types,'全部类型');
   fill('#f_lv',FACETS.levels,'全部层级');
@@ -477,12 +471,38 @@ function fillFilters(){
   fill('#f_law',FACETS.laws,'全部法规');
   fill('#f_th',FACETS.themes,'全部主题');
 }
+/* 年份下拉：默认覆盖全部历史（起始=最早年，截止=当前年），
+   这样"历史库查询"开箱即用就是 2017 至今全量，而不是只查当年。
+   force=false 时只在下拉为空时填充，避免切换页签覆盖用户已选区间。 */
+function fillYearFilters(force){
+  const cur=new Date().getFullYear();
+  const ys=(FACETS&&FACETS.years&&FACETS.years.length)?FACETS.years:[cur];
+  const yf=$('#f_yf'), yt=$('#f_yt');
+  if(!yf||!yt) return;
+  if(!force && yf.options.length) return;
+  const first=ys[ys.length-1];
+  yf.innerHTML=ys.map(y=>`<option value="${y}"${y===first?' selected':''}>${y}</option>`).join('');
+  yt.innerHTML=ys.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('');
+}
 async function initFacets(){
-  if(!FACETS) FACETS = await apiFacets();
+  if(!FACETS) FACETS = await apiFacets($('#f_scope').value);
   FACETS = FACETS||{};
   fillFilters();
+  fillYearFilters(true);
   doSearch();
 }
+/* 统计范围切换：分面选项随之变化（全部主体时会出现上市公司等类型） */
+$('#f_scope').onchange=async ()=>{
+  if(SHARD.mode==='shard'){
+    // 静态部署只发布目标口径数据，不存在其他主体，无需刷新分面
+    STATE.page=1; doSearch(); return;
+  }
+  try{
+    FACETS = await apiFacets($('#f_scope').value);
+    fillFilters(); fillYearFilters(false);
+  }catch(e){ console.error('分面刷新失败', e); }
+  STATE.page=1; doSearch();
+};
 
 function qp(){
   const p=new URLSearchParams();
@@ -554,9 +574,7 @@ $('#btnReset').onclick=()=>{
   ['f_cat','f_et','f_lv','f_src','f_law','f_th'].forEach(i=>$('#'+i).value='');
   $('#f_scope').value='target'; $('#f_mode').value='and'; $('#f_sort').value='date_desc';
   STATE.page=1;
-  if(FACETS&&FACETS.years){const cur=new Date().getFullYear();
-    $('#f_yf').innerHTML=FACETS.years.map(y=>`<option value="${y}">${y}</option>`).join('');
-    $('#f_yt').innerHTML=FACETS.years.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('');}
+  fillYearFilters();
   doSearch();
 };
 $('#btnCopyResult').onclick=()=>{
@@ -584,6 +602,10 @@ document.addEventListener('keydown',e=>{
   if(SHARD.mode==='shard'){
     await SHARD.loadInitial();
     FACETS = SHARD.manifest.facets;
+    // 静态部署只发布期货/证券公司口径数据，不含其他主体，
+    // 保留"全部主体"选项会让人误以为存在其他主体数据。
+    const allOpt=$('#f_scope').querySelector('option[value="all"]');
+    if(allOpt) allOpt.remove();
   }
   const tab = PENDING_TAB || (location.hash||'#brief').slice(1);
   APP_READY = true;

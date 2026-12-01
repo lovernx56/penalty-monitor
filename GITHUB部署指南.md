@@ -1,5 +1,22 @@
 # GitHub 部署指南
 
+## 零、当前部署状态（已上线）
+
+| 项 | 值 |
+| --- | --- |
+| 仓库 | `https://github.com/lovernx56/penalty-monitor` |
+| 站点 | `https://lovernx56.github.io/penalty-monitor/` |
+| 分支 | `main` |
+| Pages Source | GitHub Actions（`deploy-pages.yml`） |
+| 可见性 | Public（免费账号发布 Pages 的要求） |
+| 每日更新 | 本地计划任务 09:00 为主，Actions cron 01:00 UTC 为备 |
+
+首次部署曾失败一次，原因：Pages 站点是在首次 push **之后**才启用的，
+`configure-pages` 步骤取不到站点报 404。启用 Pages 后重跑工作流即成功。
+**新仓库首次部署务必先开 Pages，再 push。**
+
+---
+
 ## 一、整体架构
 
 ```
@@ -32,31 +49,44 @@
 ### 1. 创建仓库
 
 在 GitHub 上新建仓库：
-- 仓库名建议：`penalty-monitor`
+- 仓库名：`penalty-monitor`
 - **不要**勾选 "Add a README"（本地已有）
-- 可见性：**建议 Private**（Pages 对 Private 仓库需 Pro 计划；
-  若用免费账号则选 Public）
+- 可见性：**Public**（免费账号发布 Pages 的要求；
+  Private 仓库发布 Pages 需 Pro 计划）
+
+本次实际创建的仓库：`lovernx56/penalty-monitor`（Public）。
+也可以用 API 建：
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  https://api.github.com/user/repos \
+  -d '{"name":"penalty-monitor","private":false,"auto_init":false}'
+```
 
 ### 2. 生成访问令牌
 
-GitHub → Settings → Developer settings → Personal access tokens →
-Fine-grained tokens → 新建：
+本次实际使用的是 **classic token**（权限 `gist, repo, workflow`），
+已存入 Windows 凭据管理器，`git credential fill` 可直接取出，无需再配 remote URL。
+
+新建 token：GitHub → Settings → Developer settings → Personal access tokens →
+Tokens (classic) → Generate new token：
 
 | 权限 | 范围 | 说明 |
 | --- | --- | --- |
-| Contents | Read and write | 推送数据更新 |
-| Actions | Read and write | 查看工作流运行状态 |
-| Pages | Read and write | 部署到 Pages |
+| repo | Full control | 推送数据更新、创建仓库 |
+| workflow | 勾选 | 推送含工作流文件时必需 |
+| gist | 勾选 | 无实际依赖，留着方便 |
 
-勾选后复制 token（只显示一次）。
+Fine-grained tokens 需要额外单独授予 Pages 权限；用 classic token 更省事。
 
 ### 3. 配置远端并推送
 
 ```bash
 cd C:\Users\Administrator\WorkBuddy\2026-11-30-11-02-34\penalty-monitor
 
-# 设置远端（把 <user> 和 <repo> 换成实际值）
-git remote add origin https://<user>:<token>@github.com/<user>/<repo>.git
+# 远端（凭据由 Windows 凭据管理器提供，不写进 URL）
+git remote add origin https://github.com/lovernx56/penalty-monitor.git
 
 # 首次提交
 git add -A
@@ -64,21 +94,37 @@ git commit -m "初始化：期货/证券处罚监测平台"
 git push -u origin main
 ```
 
-> 推送后 token 会留在 remote URL 里。建议改用凭据管理器：
-> ```bash
-> git config --global credential.helper manager
-> git remote set-url origin https://github.com/<user>/<repo>.git
-> ```
-> 推送时输入用户名和 token，之后凭据由系统管理保存。
+> token 不要写进 remote URL——会留在 `.git/config` 里。
+> 用 Windows 凭据管理器（`git config --global credential.helper manager`），
+> 推送时输入用户名 + token，之后自动保存。
 
 ### 4. 开启 GitHub Pages
 
-仓库 → Settings → Pages → Build and deployment →
+**顺序很重要：先开 Pages，再 push。**
+（反过来会导致首次 `deploy-pages.yml` 在 `configure-pages` 步骤报
+`Get Pages site failed ... Not Found`，因为推送时 Pages 站点还不存在。）
+
+方式一（网页）：仓库 → Settings → Pages → Build and deployment →
 Source 选 **GitHub Actions**。
 
-首次 push 后 Actions 会自动跑 `deploy-pages.yml`，
-约 1-2 分钟后站点地址显示在 Pages 设置页，形如
-`https://<user>.github.io/<repo>/`。
+方式二（API，一条命令搞定）：
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  https://api.github.com/repos/lovernx56/penalty-monitor/pages \
+  -d '{"build_type":"workflow"}'
+```
+
+开启后 `push` 触发 `deploy-pages.yml`，约 1-2 分钟发布到
+`https://lovernx56.github.io/penalty-monitor/`。
+
+若已先 push 过才发现 404，手动重跑一次工作流即可：
+Actions → 对应运行 → Re-run，或调用 API：
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  https://api.github.com/repos/lovernx56/penalty-monitor/actions/runs/<run_id>/rerun
+```
 
 ## 三、每日更新怎么跑
 

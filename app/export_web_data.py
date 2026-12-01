@@ -65,6 +65,8 @@ def export():
         total_bytes += size
 
     # ---- 筛选项 ----
+    # 口径与上限必须与服务端 /api/facets(scope=target) 完全一致，
+    # 否则静态部署与本地服务端的下拉项会不一致。
     facets = {
         "years": sorted([int(k) for k in years.keys()], reverse=True),
         "categories": [r["category"] for r in c.execute(
@@ -79,10 +81,13 @@ def export():
             f"SELECT DISTINCT source_label FROM cases WHERE {T} ORDER BY source_label")],
         "laws": [r["law"] for r in c.execute(
             f"SELECT DISTINCT t.value law FROM cases c, json_each(c.laws_json) t "
-            "WHERE c.entity_type IN ('期货公司','证券公司') ORDER BY t.value")][:80],
+            f"WHERE {T} ORDER BY t.value")][:60],
         "themes": [r["theme"] for r in c.execute(
             f"SELECT DISTINCT t.value theme FROM cases c, json_each(c.keyword_json) t "
-            "WHERE t.value NOT LIKE '《%' ORDER BY t.value")][:80],
+            f"WHERE t.value NOT LIKE '《%' AND {T} ORDER BY t.value")][:60],
+        "entities": [r["entity"] for r in c.execute(
+            f"SELECT DISTINCT entity FROM cases WHERE {T} AND entity<>'' "
+            "ORDER BY entity LIMIT 500")],
     }
 
     # ---- 统计与简报 ----

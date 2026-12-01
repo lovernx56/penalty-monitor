@@ -210,29 +210,36 @@ def api_search(
 
 
 @app.get("/api/facets")
-def api_facets():
-    """返回可用筛选项（供前端下拉）。"""
+def api_facets(scope: str = "target"):
+    """返回可用筛选项（供前端下拉）。
+
+    scope=target（默认）：只统计期货公司/证券公司，与本产品主口径一致，
+        也与静态部署（GitHub Pages）导出的分面完全一致。
+    scope=all：纳入全部主体（上市公司、基金公司等），供对照使用。
+    """
+    T = "" if scope == "all" else " AND is_target = 1"
     return {
         "years": [r["year"] for r in rows(
-            "SELECT DISTINCT year FROM cases WHERE year IS NOT NULL ORDER BY year DESC")],
+            f"SELECT DISTINCT year FROM cases WHERE year IS NOT NULL{T} "
+            "ORDER BY year DESC")],
         "categories": [r["category"] for r in rows(
-            "SELECT DISTINCT category FROM cases WHERE category<>'' ORDER BY category")],
+            f"SELECT DISTINCT category FROM cases WHERE category<>''{T} ORDER BY category")],
         "entity_types": [r["entity_type"] for r in rows(
-            "SELECT DISTINCT entity_type FROM cases WHERE entity_type<>'' "
+            f"SELECT DISTINCT entity_type FROM cases WHERE entity_type<>''{T} "
             "ORDER BY entity_type")],
         "levels": [r["level"] for r in rows(
-            "SELECT DISTINCT level FROM cases WHERE level IS NOT NULL AND level<>'' "
+            f"SELECT DISTINCT level FROM cases WHERE level IS NOT NULL AND level<>''{T} "
             "ORDER BY level")],
         "sources": [r["source_label"] for r in rows(
-            "SELECT DISTINCT source_label FROM cases ORDER BY source_label")],
+            f"SELECT DISTINCT source_label FROM cases WHERE 1=1{T} ORDER BY source_label")],
         "laws": [r["law"] for r in rows(
-            "SELECT DISTINCT t.value law FROM cases c, json_each(c.laws_json) t "
-            "ORDER BY t.value")][:60],
+            f"SELECT DISTINCT t.value law FROM cases c, json_each(c.laws_json) t "
+            f"WHERE 1=1{T} ORDER BY t.value")][:60],
         "themes": [r["theme"] for r in rows(
-            "SELECT DISTINCT t.value theme FROM cases c, json_each(c.keyword_json) t "
-            "WHERE t.value NOT LIKE '《%' ORDER BY t.value")][:60],
+            f"SELECT DISTINCT t.value theme FROM cases c, json_each(c.keyword_json) t "
+            f"WHERE t.value NOT LIKE '《%'{T} ORDER BY t.value")][:60],
         "entities": [r["entity"] for r in rows(
-            "SELECT DISTINCT entity FROM cases WHERE entity<>'' "
+            f"SELECT DISTINCT entity FROM cases WHERE entity<>''{T} "
             "ORDER BY entity LIMIT 500")],
     }
 

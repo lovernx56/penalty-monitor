@@ -85,13 +85,15 @@ async function apiSearch(params){
     // 分片模式下本地检索
     const p = params;
     const yf = p.get('year_from'), yt = p.get('year_to');
+    const years = SHARD.manifest.facets.years;
     if(yf || yt){
-      const years = SHARD.manifest.facets.years;
       const lo = yf ? +yf : Math.min(...years);
       const hi = yt ? +yt : Math.max(...years);
       await SHARD.ensureLoaded(years.filter(y=>y>=lo && y<=hi));
     } else {
-      await SHARD.loadInitial();
+      // 无年份约束 = 检索全部历史，必须加载全部分片，
+      // 否则只能搜到已加载的年份（与服务器端口径不符）
+      await SHARD.loadAll();
     }
     let items = SHARD.cases;
     const kw = (p.get('q')||'').trim();
@@ -106,6 +108,16 @@ async function apiSearch(params){
           : ts.every(t=>hay.some(h=>h.includes(t)));
       });
     }
+    // 年份区间过滤：SHARD.cases 是所有已加载分片的合集，
+    // 补载分片后必须按 year 再过滤一次，否则会混入区间外的年份。
+    if(yf || yt){
+      const lo = yf ? +yf : -Infinity;
+      const hi = yt ? +yt : Infinity;
+      items = items.filter(r=>{
+        const y = +r.year || String(r.publish_date||'').slice(0,4);
+        return y>=lo && y<=hi;
+      });
+    }
     const et=p.get('entity_type'); if(et) items=items.filter(r=>r.entity_type===et);
     const lv=p.get('level'); if(lv) items=items.filter(r=>r.level===lv);
     const ct=p.get('category'); if(ct) items=items.filter(r=>r.category===ct);
@@ -117,16 +129,35 @@ async function apiSearch(params){
     const th=p.get('theme'); if(th) items=items.filter(r=>(r.keyword||[]).includes(th));
     const df=p.get('date_from'); if(df) items=items.filter(r=>r.publish_date>=df);
     const dt=p.get('date_to'); if(dt) items=items.filter(r=>r.publish_date<=dt);
-    const amin=p.get('amount_min'); if(amin) items=items.filter(r=>(r.amount||0)>=+amin);
-    const amax=p.get('amount_max'); if(amax) items=items.filter(r=>(r.amount||0)<=+amax);
-    // 排序
+    // 金额区间：SQL 语义下 NULL 与数值比较结果为 NULL（不成立），
+    // 因此金额为空的记录在设置金额上下限时一律不参与。
+    const amin=p.get('amount_min'); if(amin) items=items.filter(r=>r.amount!=null && r.amount>=+amin);
+    const amax=p.get('amount_max'); if(amax) items=items.filter(r=>r.amount!=null && r.amount<=+amax);
+    // 排序：对齐服务器端 SQL 语义
+    //   date_desc  = publish_date DESC, id DESC
+    //   date_asc   = publish_date ASC,  id ASC
+    //   amount_*   = amount [ASC|DESC] NULLS LAST, publish_date DESC
+    const byDateDesc=(a,b)=>String(b.publish_date||'').localeCompare(String(a.publish_date||''));
+    const byDateAsc =(a,b)=>String(a.publish_date||'').localeCompare(String(b.publish_date||''));
+    const byIdDesc=(a,b)=>(b.id||0)-(a.id||0);
+    const byIdAsc =(a,b)=>(a.id||0)-(b.id||0);
+    const byAmtDesc=(a,b)=>{
+      const av=a.amount==null?-Infinity:a.amount, bv=b.amount==null?-Infinity:b.amount;
+      if(av!==bv) return bv-av;
+      return byDateDesc(a,b);
+    };
+    const byAmtAsc=(a,b)=>{
+      const av=a.amount==null?Infinity:a.amount, bv=b.amount==null?Infinity:b.amount;
+      if(av!==bv) return av-bv;
+      return byDateDesc(a,b);
+    };
     const sort=p.get('sort')||'date_desc';
     const cmp = {
-      date_desc:(a,b)=>String(b.publish_date||'').localeCompare(String(a.publish_date||'')),
-      date_asc:(a,b)=>String(a.publish_date||'').localeCompare(String(b.publish_date||'')),
-      amount_desc:(a,b)=>(b.amount||0)-(a.amount||0),
-      amount_asc:(a,b)=>(a.amount||0)-(b.amount||0),
-    }[sort] || ((a,b)=>String(b.publish_date||'').localeCompare(String(a.publish_date||'')));
+      date_desc:(a,b)=>byDateDesc(a,b)||byIdDesc(a,b),
+      date_asc:(a,b)=>byDateAsc(a,b)||byIdAsc(a,b),
+      amount_desc:byAmtDesc,
+      amount_asc:byAmtAsc,
+    }[sort] || ((a,b)=>byDateDesc(a,b)||byIdDesc(a,b));
     items = items.slice().sort(cmp);
     // 分页
     const page = +(p.get('page')||1), size = +(p.get('size')||20);
@@ -145,9 +176,9 @@ async function apiSearch(params){
   return r.json();
 }
 
-async function apiFacets(){
+async function apiFacets(scope){
   if(SHARD.mode==='shard') return SHARD.manifest.facets;
-  const r = await fetch('/api/facets');
+  const r = await fetch('/api/facets?scope='+(scope||'target'));
   return r.json();
 }
 
@@ -164,7 +195,7 @@ async function apiBriefing(){
     // 今日新增：加载当年分片后本地筛
     const cur = new Date().getFullYear();
     await SHARD.ensureLoaded([cur]);
-    const today = new Date().toISOString().slice(0,10);
+    const today = localDate();
     let cases = SHARD.byYear.get(String(cur))||[];
     let used = today;
     let dcases = cases.filter(r=>r.publish_date===today);
@@ -181,13 +212,16 @@ async function apiBriefing(){
       by_category: groupCount(dcases,'category'),
       by_source: groupCount(dcases,'source_label'),
     };
-    const week = {};
+    // 近 7 天趋势：以 used_day 为基准向前推 6 天，与服务端 SQL 一致
+    const from = shiftDate(used, -6);
+    const cnt = {};
     for(const r of cases){
-      if(r.publish_date) week[r.publish_date]=(week[r.publish_date]||0)+1;
+      if(r.publish_date && r.publish_date>=from) cnt[r.publish_date]=(cnt[r.publish_date]||0)+1;
     }
+    const week = Object.keys(cnt).sort().map(k=>({publish_date:k, n:cnt[k]}));
     return {
       today, used_day: used, metrics: m2, cases: dcases,
-      week: Object.entries(week).slice(0,7).map(([k,v])=>({publish_date:k,n:v})),
+      week,
       ytd: {n: m.overview.ytd, amount_wan: m.overview.ytd_amount},
       training, briefs
     };
@@ -196,12 +230,30 @@ async function apiBriefing(){
   return r.json();
 }
 
+/* 本地日期（YYYY-MM-DD）——不能用 toISOString，那是 UTC，
+   在北京时间凌晨 0-8 点会把日期算成前一天。 */
+function localDate(d){
+  const t = d || new Date();
+  const p = n => String(n).padStart(2,'0');
+  return `${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}`;
+}
+
+/* 日期偏移：shiftDate('2026-12-01', -6) → '2026-11-25' */
+function shiftDate(d, days){
+  const [y,m,dd] = String(d).split('-').map(Number);
+  const t = new Date(y, m-1, dd);
+  t.setDate(t.getDate()+days);
+  return localDate(t);
+}
+
+/* 分组计数：输出结构与服务端 SQL 完全一致（{字段名:值, n:计数}），
+   避免静态模式与服务端简报指标对不上。 */
 function groupCount(arr, key){
   const map = {};
   for(const r of arr){
     const k = r[key] || '未标注';
     map[k] = (map[k]||0)+1;
   }
-  return Object.entries(map).map(([k,v])=>({[key]:k, level:key==='level'?k:(key==='entity_type'?'entity_type':key), n:v}))
+  return Object.entries(map).map(([k,v])=>({[key]:k, n:v}))
     .sort((a,b)=>b.n-a.n);
 }

@@ -446,7 +446,7 @@ web/data/
 | GET | `/api/stats` | `start_year` | 完整统计包（含 `by_year`/`ytd`/`all_level`/`strict_by_year`/`ban_by_year`…） |
 | GET | `/api/briefing` | `day` | **当日简报数据包**（metrics / cases / week / ytd / training / briefs） |
 | GET | `/api/search` | 见 4.2 + `scope`/`match_mode`/`page`/`size` | `{total, page, size, pages, items[], agg{}}` |
-| GET | `/api/facets` | — | `{years[], categories[], entity_types[], levels[], sources[], laws[], themes[]}` |
+| GET | `/api/facets` | `scope` | `{years[], categories[], entity_types[], levels[], sources[], laws[], themes[], entities[]}` |
 | GET | `/api/case/{id}` | — | 单条完整记录 |
 | GET | `/api/training` | `limit` | 简报列表 |
 | GET | `/api/training/today` | — | 当日简报正文 |
@@ -456,6 +456,21 @@ web/data/
 | GET | `/api/digests` | `limit` | 每日快照列表 |
 
 **`/api/search` 关键约定**：`scope` 默认 `target`（只返回 `is_target=1`），`scope=all` 返回全部主体。
+
+**`/api/facets` 关键约定**：默认 `scope=target`，分面只列目标口径（期货/证券）实际存在的取值——
+避免下拉里出现"上市公司""训诫"等在目标口径下必然 0 结果的选项。
+`scope=all` 时返回全部主体的分面，供对照使用。前端切换"统计范围"会重新拉分面。
+
+**静态部署口径一致性（硬约束）**：GitHub Pages 形态只发布 `is_target=1` 数据，
+静态模式（`web/data-loader.js`）必须与服务端逐项一致：
+- 无年份约束时加载全部分片（否则只搜到已加载年份）
+- 年份区间按 `year` 字段过滤（不能只补载不筛）
+- 金额区间：金额为 NULL 的记录一律不参与（对齐 SQL 比较语义）
+- 排序：`date_desc` = `publish_date DESC, id DESC`；`amount_*` = 金额升降序（NULL 置后）+ `publish_date DESC`
+- 分面上限与取值必须与 `/api/facets(scope=target)` 完全相同
+- 日期用本地时区（不能用 `toISOString`，UTC 会把凌晨的日期算成前一天）
+
+一致性回归：`app/verify_parity.py`（10 个检索场景）、`app/verify_briefing.py`（简报指标）。
 
 ### 8.2 静态模式适配层（`web/data-loader.js`）
 

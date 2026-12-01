@@ -38,3 +38,8 @@ deploy.json
 *.token
 .env
 .github/secrets.local
+
+# ---------- 验证脚本产物 ----------
+pages_*.png
+app/diag_order.py
+app/verify_loadall.py
