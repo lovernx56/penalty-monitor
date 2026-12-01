@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-01 13:07:31",
+ "generated_at": "2026-12-01 13:07:52",
  "total": 6147,
  "data_bytes": 24372741,
  "years": {
@@ -276,7 +276,7 @@
  "briefs": [
   {
    "digest_date": "2026-12-01",
-   "new_cases": 4,
+   "new_cases": 8,
    "file": "data/brief-2026-12-01.json"
   },
   {
