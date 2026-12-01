@@ -49,6 +49,7 @@ def run(cmd, cwd=BASE, check=True, timeout=3600, env=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-collect", action="store_true", help="跳过采集，只导出并推送")
+    ap.add_argument("--full", action="store_true", help="全量采集（慢，首次建库用）")
     ap.add_argument("--dry-run", action="store_true", help="只做导出和 diff 检查，不推送")
     ap.add_argument("--remote", default="origin")
     ap.add_argument("--branch", default="main")
@@ -61,7 +62,10 @@ def main():
     # ---- 1. 采集 ----
     if not args.no_collect:
         print(">>> 1/5 采集数据")
-        rc, _ = run(f'"{sys.executable}" app/collect.py --full', check=False)
+        # 定时任务用增量模式（每栏目最近 15 页，约 30 秒）；
+        # 全量采集耗时 24 分钟，适合首次建库，不适合每日定时。
+        mode = "--full" if args.full else ""
+        rc, _ = run(f'"{sys.executable}" app/collect.py {mode}'.strip(), check=False)
         if rc != 0:
             print("    采集未完全成功，仍继续导出（保留上一版数据）")
 

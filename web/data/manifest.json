@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-01 12:56:58",
+ "generated_at": "2026-12-01 13:07:31",
  "total": 6147,
- "data_bytes": 24372747,
+ "data_bytes": 24372741,
  "years": {
   "2017": {
    "file": "data/cases-2017.jsonl",
@@ -51,7 +51,7 @@
   "2026": {
    "file": "data/cases-2026.jsonl",
    "count": 845,
-   "bytes": 2914047
+   "bytes": 2914041
   }
  },
  "facets": {
@@ -266,17 +266,17 @@
   "futures": 1755,
   "security": 4392,
   "branch": 2372,
-  "executive": 1274,
-  "staff": 399,
+  "executive": 1272,
+  "staff": 401,
   "entities": 1904,
-  "last_update": "2026-11-30",
+  "last_update": "2026-12-01",
   "current_year": 2026,
   "history_start": 2017
  },
  "briefs": [
   {
    "digest_date": "2026-12-01",
-   "new_cases": 16,
+   "new_cases": 4,
    "file": "data/brief-2026-12-01.json"
   },
   {

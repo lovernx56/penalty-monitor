@@ -19,6 +19,9 @@ from training import generate_training
 # 增量模式下每个栏目翻页上限。每日新增文书通常不超过数十条，
 # 翻 15 页（300 条）足以覆盖，并能把单次增量耗时从 20 分钟压到 3 分钟内。
 INCREMENT_PAGES = 15
+# 地方局增量：36 家 × 3 栏目 = 108 次请求，每家日更量远小于证监会，
+# 翻 3 页（60 条）足够覆盖，显著降低总耗时。
+INCREMENT_PAGES_LOCAL = 3
 
 
 def log_crawl(conn, source, target, fetched, inserted, updated, status, message=""):
@@ -82,6 +85,8 @@ def run(full=False, start_year=None, skip_local=False):
     # 增量模式：每个栏目只翻最近若干页（每日新文书通常不超过数十条）
     # 全量模式：None = 翻完站点声明的全部页
     page_limit = None if full else INCREMENT_PAGES
+    # 地方局请求量大但单家日更量小，用更小的翻页上限
+    local_limit = None if full else INCREMENT_PAGES_LOCAL
 
     print("=" * 66)
     print(f"[{now()}] 开始采集  历史起始年={start_year}  模式={'全量' if full else '增量'}"
@@ -118,7 +123,7 @@ def run(full=False, start_year=None, skip_local=False):
                 try:
                     recs = crawler.fetch_csrc_channel(
                         cid, f"csrc-local-{sub}", f"{cn}证监局", cat, start_year,
-                        max_pages=page_limit)
+                        max_pages=local_limit)
                     if not recs:
                         continue
                     i, u, f = save_records(conn, recs)
