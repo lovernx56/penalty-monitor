@@ -248,7 +248,8 @@ def build_local_commit(tree_sha, parent_sha, message, name, email, iso_date):
         "GIT_COMMITTER_DATE": git_date(iso_date),
     })
     r = subprocess.run(["git", "commit-tree", tree_sha, "-p", parent_sha],
-                       cwd=BASE, input=message.encode("utf-8"),
+                       cwd=BASE,
+                       input=(message if message.endswith("\n") else message + "\n").encode("utf-8"),
                        capture_output=True, env=env)
     if r.returncode != 0:
         raise SystemExit("commit-tree 失败：" + r.stderr.decode("utf-8", "replace")[:400])
@@ -262,8 +263,14 @@ def run_git(args):
 
 
 def has_object(sha):
-    return subprocess.run(["git", "cat-file", "-e", sha], cwd=BASE,
-                          capture_output=True).returncode == 0
+    """判断对象是否真实存在于本地对象库。
+
+    不能用 `git cat-file -e`：它对不存在的对象也可能返回 0
+    （校验的是引用可达性）；必须用 cat-file -t 拿到类型。
+    """
+    r = subprocess.run(["git", "cat-file", "-t", sha], cwd=BASE,
+                       capture_output=True, text=True)
+    return r.returncode == 0 and r.stdout.strip() not in ("", "missing")
 
 
 if __name__ == "__main__":
