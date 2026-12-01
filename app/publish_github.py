@@ -83,9 +83,12 @@ def main():
 
     # ---- 4. 提交 ----
     print(">>> 4/5 提交变更")
-    run("git add -A web/data web/*.html web/*.js .github app || true")
-    # 确保数据库与日志没被加进来
-    run("git reset -- 'data/penalty.db' 'logs' 'penalty-monitor-offline.html' 2>/dev/null || true")
+    # core.autocrlf=false：避免 Windows 换行符转换警告刷屏
+    # （.gitattributes 已保证仓库内为 LF）
+    run('git -c core.autocrlf=false -c core.safecrlf=false '
+        'add -A web/data web/*.html web/*.js .github app || true')
+    # 确保数据库与日志没被加进来（路径写法需与 git 通用）
+    run('git reset -q -- data/penalty.db logs penalty-monitor-offline.html || true')
 
     rc, out = run("git status --porcelain", check=False)
     changed = [l for l in out.strip().split("\n") if l.strip()]
