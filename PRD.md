@@ -148,13 +148,13 @@
 | 复制简报 | 复制简报正文 **Markdown 原文**（不是渲染文本），可直接粘贴到微信/邮件 |
 | 复制今日案例清单 | 拼接纯文本清单：日期 + 新增数 + 层级/类型分布 + 逐条案例（含原文链接） |
 | 下载 Markdown | 导出 `监管处罚当日简报_YYYY-MM-DD.md` |
-| 重新生成 | 调 `POST /api/training/regenerate`，仅服务端模式可用；静态模式下提示"数据每日 08:00 自动更新" |
+| 重新生成 | 调 `POST /api/training/regenerate`，仅服务端模式可用；静态模式下提示"数据每日 09:00 自动更新" |
 
 **F1.6 简报内容生成规则**
 
 - 章节标题、表格、要点由 `app/training.py` 的 `generate_training()` 生成
 - 数据从 `build_stats()` 取，统计口径一律带 `is_target = 1`
-- 每日 08:00 采集后自动生成并存入 `daily_digest` 表
+- 每日 09:00 采集后自动生成并存入 `daily_digest` 表
 
 ### 4.2 F2 历史库查询
 
@@ -197,7 +197,7 @@
 
 ### 4.3 F3 数据采集
 
-**触发**：Windows 计划任务每日 08:00（任务名 `PenaltyMonitorDaily`）。
+**触发**：Windows 计划任务每日 09:00（任务名 `PenaltyMonitorDaily`）。
 
 **流程**：
 
@@ -552,7 +552,7 @@ python app/build_static.py    # 构建静态页（内联数据层）
 
 | 任务名 | 时间 | 内容 |
 | --- | --- | --- |
-| `PenaltyMonitorDaily` | 每日 08:00 | `app/publish_github.py`（采集→导出→git push） |
+| `PenaltyMonitorDaily` | 每日 09:00 | `app/publish_github.py`（采集→导出→git push） |
 | `PenaltyMonitorWeb` | 登录时 | `app/server.py`（自启 Web 服务） |
 
 安装见 `GITHUB部署指南.md`。**注意本机 `schtasks.exe` 被拦截，用 PowerShell。**
@@ -561,7 +561,7 @@ python app/build_static.py    # 构建静态页（内联数据层）
 
 - 仓库：`main` 分支，`web/` 作为 Pages artifact
 - 数据分片入库，数据库与日志 `.gitignore` 排除
-- 两条更新路径：本地计划任务（主）+ Actions cron `0 0 * * *`（备）
+- 两条更新路径：本地计划任务（主）+ Actions cron `0 1 * * *`（备）
 
 ---
 
@@ -600,7 +600,7 @@ python app/build_static.py    # 构建静态页（内联数据层）
 - [ ] 增量采集 < 60 秒且失败数为 0
 - [ ] 回归测试 47 项（35 + 12）全部通过
 - [ ] 三种模式（服务端 / 静态托管 / 离线文件）零 console 错误
-- [ ] 每日 08:00 计划任务触发成功，Pages 自动重新部署
+- [ ] 每日 09:00 计划任务触发成功，Pages 自动重新部署
 - [ ] git 仓库不含数据库与日志，每次 push 的 diff ≤ 5MB
 
 ---

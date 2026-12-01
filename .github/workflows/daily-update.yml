@@ -1,10 +1,10 @@
 name: 每日采集更新
 
-# 每日北京时间 08:00 采集并更新数据（UTC 00:00）
-# GitHub Actions cron 用 UTC：00:00 UTC = 08:00 北京时间
+# 每日北京时间 09:00 采集并更新数据（UTC 01:00）
+# GitHub Actions cron 用 UTC：01:00 UTC = 09:00 北京时间
 on:
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '0 1 * * *'
   # 手动触发（Workflow dispatch）
   workflow_dispatch:
     # push 到 main 时也跑一次（便于验证流程）

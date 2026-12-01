@@ -5,7 +5,7 @@
 （部分环境的安全策略会拦截该程序）。
 
 用法：
-  python app/schedule.py install     # 安装每日 08:00 任务
+  python app/schedule.py install     # 安装每日 09:00 任务
   python app/schedule.py uninstall   # 卸载
   python app/schedule.py status      # 查看
   python app/schedule.py xml         # 仅导出 XML
@@ -37,12 +37,12 @@ def build_xml():
     xml = f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>期货/证券处罚监测平台 - 每日08:00增量采集与统计更新</Description>
+    <Description>期货/证券处罚监测平台 - 每日09:00增量采集与统计更新</Description>
     <URI>\\{TASK_NAME}</URI>
   </RegistrationInfo>
   <Triggers>
     <CalendarTrigger>
-      <StartBoundary>2026-01-01T08:00:00</StartBoundary>
+      <StartBoundary>2026-01-01T09:00:00</StartBoundary>
       <Enabled>true</Enabled>
       <ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>
     </CalendarTrigger>
@@ -98,7 +98,7 @@ def install():
         task.Settings.StartWhenAvailable = True
         task.Principal.RunLevel = 1
         trigger = task.Triggers.Create(2)  # 2 = Daily
-        trigger.StartBoundary = "2026-01-01T08:00:00"
+        trigger.StartBoundary = "2026-01-01T09:00:00"
         trigger.DaysInterval = 1
         action = task.Actions.Create(0)
         action.Path = PY
@@ -121,7 +121,7 @@ def install():
             print(f"  1) 打开「任务计划程序」")
             print(f"  2) 「导入任务」→ 选择 {XML_PATH}")
             print(f"  3) 完成后可删除该 XML 文件")
-    print(f"\n执行时间：每日 08:00（错过的任务会在开机后自动补跑）")
+    print(f"\n执行时间：每日 09:00（错过的任务会在开机后自动补跑）")
     print(f"执行命令：{PY} {SCRIPT}")
 
 

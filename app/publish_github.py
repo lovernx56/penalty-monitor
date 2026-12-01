@@ -2,7 +2,7 @@
 """采集并推送到 GitHub（触发 Pages 自动部署）。
 
 这是每日更新的**主路径**：
-    Windows 计划任务 08:00 → collect.py → export_web_data.py → git push
+    Windows 计划任务 09:00 → collect.py → export_web_data.py → git push
     → GitHub 收到 push → Actions 自动部署 → Pages 更新
 
 GitHub Actions 的定时任务作为**备用路径**（万一本地机器不开机）。

@@ -162,7 +162,7 @@ def generate_training(conn, stats):
     lines.append("---")
     lines.append("")
     lines.append(f"数据来源：证监会及36家地方证监局、中国期货业协会公开处罚信息　|　"
-                 f"生成时间：{now()}　|　本简报由系统自动生成，每日 08:00 更新")
+                 f"生成时间：{now()}　|　本简报由系统自动生成，每日 09:00 更新")
     return "\n".join(lines)
 
 

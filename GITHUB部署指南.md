@@ -4,7 +4,7 @@
 
 ```
                      ┌─────────────────────────────────────┐
-   每天 08:00        │  路径 A（主）：本地 Windows 机器      │
+   每天 09:00        │  路径 A（主）：本地 Windows 机器      │
    ──────────►      │  计划任务 → 采集 → 导出分片 → git push│
                      └──────────────┬──────────────────────┘
                                     │ push
@@ -22,7 +22,7 @@
 
                      ┌─────────────────────────────────────┐
    备用路径          │  路径 B：GitHub Actions 定时任务       │
-   ──────────►      │  cron 00:00 UTC（= 北京 08:00）       │
+   ──────────►      │  cron 01:00 UTC（= 北京 09:00）       │
                      │  机器不开机时由它兜底                 │
                      └─────────────────────────────────────┘
 ```
@@ -84,17 +84,24 @@ Source 选 **GitHub Actions**。
 
 ### 主路径（推荐）：本地机器
 
-已注册 Windows 计划任务 `PenaltyMonitorDaily`（每日 08:00），
-但它目前只跑采集。要加上推送到 GitHub，需要**改一下计划任务的命令**：
+已注册 Windows 计划任务 `PenaltyMonitorDaily`（每日 09:00），
+它跑的就是完整发布脚本（采集 → 导出 → 提交 → 推送）。
+
+任务通过 `run_task.bat` 启动而非直接调 Python——本机同时存在
+`HTTPS_PROXY` 与 `https_proxy`（大小写重复），Windows CreateProcess
+会直接失败导致任务被 `0xC000013A` 终止；`cmd.exe` 重建环境块可规避。
+
+如需重建任务，用下面命令（保持 `cmd.exe` + `run_task.bat` 两层）：
 
 ```powershell
-# 把 PenaltyMonitorDaily 改成跑发布脚本
-$py = 'C:\Users\Administrator\.workbuddy\binaries\python\envs\default\Scripts\python.exe'
-$app = 'C:\Users\Administrator\WorkBuddy\2026-11-30-11-02-34\penalty-monitor\app\publish_github.py'
-$wd = 'C:\Users\Administrator\WorkBuddy\2026-11-30-11-02-34\penalty-monitor'
+$wd  = 'C:\Users\Administrator\WorkBuddy\2026-11-30-11-02-34\penalty-monitor'
+$bat = Join-Path $wd 'run_task.bat'
+$app = Join-Path $wd 'app\publish_github.py'
+$arg = '/c ""' + $bat + '" "' + $app + '""'
 
-$act = New-ScheduledTaskAction -Execute $py -Argument "`"$app`"" -WorkingDirectory $wd
-$trg = New-ScheduledTaskTrigger -Daily -At 8:00am
+$act = New-ScheduledTaskAction -Execute 'C:\WINDOWS\system32\cmd.exe' `
+       -Argument $arg -WorkingDirectory $wd
+$trg = New-ScheduledTaskTrigger -Daily -At 9:00am
 $st  = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
        -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3)
 $prn = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest
@@ -108,8 +115,8 @@ Register-ScheduledTask -TaskName 'PenaltyMonitorDaily' -Action $act -Trigger $tr
 
 ### 备用路径：GitHub Actions 定时
 
-`.github/workflows/daily-update.yml` 已配置 cron `0 0 * * *`
-（UTC 00:00 = 北京 08:00），本地机器不开机时由它兜底。
+`.github/workflows/daily-update.yml` 已配置 cron `0 1 * * *`
+（UTC 01:00 = 北京 09:00），本地机器不开机时由它兜底。
 
 **注意**：GitHub 托管的 runner 在美国机房，访问 csrc.gov.cn
 延迟较高（实测单次请求 1-3 秒），全量采集约 25 分钟；

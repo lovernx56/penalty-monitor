@@ -176,7 +176,7 @@ tbody tr:hover{background:#fafbfd}
     <div class="sec card">
       <h3 style="margin-bottom:11px">历史简报</h3>
       <div class="tbl-wrap"><table id="tblBriefs"></table></div>
-      <div class="muted" style="margin-top:9px">每日 08:00 自动生成并入库，可按日期回溯。</div>
+      <div class="muted" style="margin-top:9px">每日 09:00 自动生成并入库，可按日期回溯。</div>
     </div>
   </section>
 
@@ -661,7 +661,7 @@ $('#btnDownBrief').onclick=()=>{
 };
 $('#btnRegen').onclick=async()=>{
   if(SHARD.mode==='shard'){
-    alert('静态部署模式下无法手动重新生成。\n数据每日 08:00 由自动任务更新，刷新页面即可看到最新简报。');
+    alert('静态部署模式下无法手动重新生成。\n数据每日 09:00 由自动任务更新，刷新页面即可看到最新简报。');
     return;
   }
   await fetch('/api/training/regenerate',{method:'POST'});
