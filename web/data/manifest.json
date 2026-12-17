@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-16 12:27:31",
- "total": 862,
- "data_bytes": 4309533,
+ "generated_at": "2026-12-17 07:03:19",
+ "total": 863,
+ "data_bytes": 4311043,
  "years": {
   "2017": {
    "file": "data/cases-2017.jsonl",
@@ -50,8 +50,8 @@
   },
   "2026": {
    "file": "data/cases-2026.jsonl",
-   "count": 413,
-   "bytes": 1431872
+   "count": 414,
+   "bytes": 1433382
   }
  },
  "facets": {
@@ -693,6 +693,7 @@
    "神华期货有限公司",
    "神华期货有限公司海口营业部",
    "福建中讯证券研究有限责任公司",
+   "福能期货股份有限公司",
    "第一创业证券信用账户开立于第一创业证券某营业部",
    "第一创业证券承销保荐有限责任公司",
    "第一创业证券股份有限公司西安唐延路证券营业部",
@@ -719,29 +720,28 @@
    "西南证券股份有限公司吴忠裕民东街证券营业部",
    "西南证券股份有限公司大连分公司",
    "西南证券股份有限公司黑龙江分公司",
-   "西部期货有限公司",
-   "证券代码600248）收到陕西延长石油（集团）有限责任公司"
+   "西部期货有限公司"
   ]
  },
  "overview": {
-  "total": 862,
-  "ytd": 413,
+  "total": 863,
+  "ytd": 414,
   "ytd_amount": 4052.27,
-  "futures": 322,
+  "futures": 323,
   "security": 540,
   "branch": 400,
   "executive": 183,
-  "staff": 100,
-  "entities": 597,
-  "last_update": "2026-12-16",
+  "staff": 102,
+  "entities": 598,
+  "last_update": "2026-12-17",
   "current_year": 2026,
   "history_start": 2017
  },
  "briefs": [
   {
-   "digest_date": "2026-12-16",
-   "new_cases": 4561,
-   "file": "data/brief-2026-12-16.json"
+   "digest_date": "2026-12-17",
+   "new_cases": 4563,
+   "file": "data/brief-2026-12-17.json"
   }
  ]
 }
