@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-20 06:02:31",
- "total": 842,
- "data_bytes": 4236405,
+ "generated_at": "2026-12-21 07:05:29",
+ "total": 841,
+ "data_bytes": 4233720,
  "years": {
   "2017": {
    "file": "data/cases-2017.jsonl",
@@ -50,8 +50,8 @@
   },
   "2026": {
    "file": "data/cases-2026.jsonl",
-   "count": 397,
-   "bytes": 1371934
+   "count": 396,
+   "bytes": 1369249
   }
  },
  "facets": {
@@ -723,24 +723,24 @@
   ]
  },
  "overview": {
-  "total": 842,
-  "ytd": 397,
+  "total": 841,
+  "ytd": 396,
   "ytd_amount": 4052.27,
   "futures": 312,
-  "security": 530,
-  "branch": 401,
+  "security": 529,
+  "branch": 400,
   "executive": 178,
   "staff": 98,
   "entities": 591,
-  "last_update": "2026-12-18",
+  "last_update": "2026-12-21",
   "current_year": 2026,
   "history_start": 2017
  },
  "briefs": [
   {
-   "digest_date": "2026-12-20",
+   "digest_date": "2026-12-21",
    "new_cases": 4563,
-   "file": "data/brief-2026-12-20.json"
+   "file": "data/brief-2026-12-21.json"
   }
  ]
 }
