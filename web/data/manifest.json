@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-27 06:59:57",
+ "generated_at": "2026-12-28 07:57:17",
  "total": 824,
  "data_bytes": 4163261,
  "years": {
@@ -731,15 +731,15 @@
   "executive": 177,
   "staff": 104,
   "entities": 585,
-  "last_update": "2026-12-25",
+  "last_update": "2026-12-28",
   "current_year": 2026,
   "history_start": 2017
  },
  "briefs": [
   {
-   "digest_date": "2026-12-27",
-   "new_cases": 4565,
-   "file": "data/brief-2026-12-27.json"
+   "digest_date": "2026-12-28",
+   "new_cases": 4566,
+   "file": "data/brief-2026-12-28.json"
   }
  ]
 }
